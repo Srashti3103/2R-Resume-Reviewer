@@ -1,0 +1,11 @@
+@import url('https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@500&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html { scroll-behavior: smooth; }
+body { margin: 0; min-width: 320px; background: #FAF8FF; color: #1A1B21; }
+#root { min-height: 100vh; }
+.material-symbols-outlined { display:inline-block; width:1em; height:1em; line-height:1!important; overflow:hidden; white-space:nowrap; vertical-align:middle; font-family:'Material Symbols Outlined'; font-weight:normal; font-style:normal; }
+[hidden] { display:none!important; }
+:where(a, button, input, select, textarea, [tabindex]):focus-visible { outline:3px solid #1D4ED8; outline-offset:2px; }

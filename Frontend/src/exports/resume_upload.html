@@ -1,0 +1,425 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Upload Resume — SmartHire</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'info': '#1D4ED8',
+        'on-info': '#FFFFFF',
+        'info-container': '#DBEAFE',
+        'on-info-container': '#1E3A8A',
+        'light-primary': '#00236F',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1E3A8A',
+        'light-on-primary-container': '#FFFFFF',
+        'light-primary-soft': '#DCE1FF',
+        'light-on-primary-soft': '#00164E',
+        'light-secondary': '#555D7E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D0D8FF',
+        'light-on-secondary-container': '#111A37',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF8FF',
+        'light-on-background': '#1A1B21',
+        'light-surface': '#FAF8FF',
+        'light-surface-dim': '#DAD9E1',
+        'light-surface-bright': '#FAF8FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3FA',
+        'light-surface-container': '#EEEDF4',
+        'light-surface-container-high': '#E9E7EF',
+        'light-surface-container-highest': '#E3E1E9',
+        'light-on-surface': '#1A1B21',
+        'light-surface-variant': '#E1E1EF',
+        'light-on-surface-variant': '#444651',
+        'light-outline': '#757682',
+        'light-outline-variant': '#C5C5D3',
+        'light-inverse-surface': '#2F3036',
+        'light-inverse-on-surface': '#F1F0F7',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Desktop Sidebar -->
+  <aside class="w-64 shrink-0 hidden lg:flex flex-col justify-between min-h-[1024px] bg-light-surface-container-lowest border-r border-light-outline-variant p-4" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col gap-6">
+      <a href="../main-dashboard/MainDashboard.html" class="flex items-center gap-2.5 px-2 py-1">
+        <span class="w-9 h-9 rounded bg-light-primary text-light-on-primary flex items-center justify-center">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">document_scanner</span>
+        </span>
+        <span data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface">SmartHire</span>
+      </a>
+
+      <nav class="flex flex-col gap-1" aria-label="Dashboard navigation">
+        <a href="../main-dashboard/MainDashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">dashboard</span>
+          <span>Overview</span>
+        </a>
+        <a href="../resume-upload/ResumeUpload.html" aria-current="page" class="flex items-center gap-3 px-3 py-2.5 rounded bg-light-primary-soft text-light-on-primary-soft font-label text-label-lg">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">upload_file</span>
+          <span>Analyze Resume</span>
+        </a>
+        <a href="../my-resumes/MyResumes.html" class="flex items-center gap-3 px-3 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder_open</span>
+          <span>My Resumes</span>
+        </a>
+        <a href="../analysis-results/AnalysisResultsDashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">work</span>
+          <span>Job Matches</span>
+        </a>
+        <a href="../analysis-history/AnalysisHistory.html" class="flex items-center gap-3 px-3 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">history</span>
+          <span>Analysis History</span>
+        </a>
+        <a href="../settings/Settings.html" class="flex items-center gap-3 px-3 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+          <span>Settings</span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="pt-4 border-t border-light-surface-container flex flex-col gap-3">
+      <div class="flex items-center gap-3 px-2">
+        <img src="/assets/avatar-placeholder.svg" alt="Aarav Sharma" class="w-9 h-9 rounded-full object-cover border border-light-outline-variant">
+        <div class="min-w-0">
+          <p class="font-title text-title-sm text-light-on-surface truncate">Aarav Sharma</p>
+          <p class="font-body text-body-sm text-light-on-surface-variant truncate">B.Tech CS • 2026</p>
+        </div>
+      </div>
+      <a href="../landing-page/LandingPage.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-error-container hover:text-light-on-error-container font-label text-label-lg transition-colors duration-state-change">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">logout</span>
+        <span>Logout</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Shell -->
+  <div class="flex-1 min-w-0 flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 bg-light-surface-container-lowest border-b border-light-outline-variant px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <button id="sidebar-toggle" type="button" aria-label="Open navigation menu" class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded border border-light-outline-variant text-light-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+        </button>
+        <h1 class="font-headline text-title-lg text-light-on-surface">Analyze Resume</h1>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Open notifications" class="relative inline-flex items-center justify-center w-10 h-10 rounded bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant hover:bg-light-surface-container-low transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" aria-label="New activity" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-light-primary"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Mobile Drawer -->
+    <div id="mobile-drawer" hidden class="lg:hidden bg-light-surface-container-lowest border-b border-light-outline-variant p-4 flex flex-col gap-1">
+      <a href="../main-dashboard/MainDashboard.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant font-label text-label-lg">Overview</a>
+      <a href="../resume-upload/ResumeUpload.html" class="flex items-center gap-3 px-3 py-2 rounded bg-light-primary-soft text-light-on-primary-soft font-label text-label-lg">Analyze Resume</a>
+      <a href="../my-resumes/MyResumes.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant font-label text-label-lg">My Resumes</a>
+      <a href="../analysis-results/AnalysisResultsDashboard.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant font-label text-label-lg">Job Matches</a>
+      <a href="../analysis-history/AnalysisHistory.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant font-label text-label-lg">Analysis History</a>
+      <a href="../settings/Settings.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant font-label text-label-lg">Settings</a>
+      <a href="../landing-page/LandingPage.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-error font-label text-label-lg">Logout</a>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="p-6 lg:p-8 max-w-6xl w-full mx-auto flex flex-col gap-8">
+      <!-- Flow Stepper -->
+      <nav aria-label="Analysis steps" class="flex flex-wrap items-center gap-3">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-light-primary text-light-on-primary">
+          <span class="font-mono text-mono-sm tabular-nums">1</span>
+          <span class="font-label text-label-md">Upload Resume</span>
+        </div>
+        <span class="material-symbols-outlined text-light-on-surface-variant text-[18px]" aria-hidden="true">chevron_right</span>
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant border border-light-outline-variant">
+          <span class="font-mono text-mono-sm tabular-nums">2</span>
+          <span class="font-label text-label-md">Job Description</span>
+        </div>
+        <span class="material-symbols-outlined text-light-on-surface-variant text-[18px]" aria-hidden="true">chevron_right</span>
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant border border-light-outline-variant">
+          <span class="font-mono text-mono-sm tabular-nums">3</span>
+          <span class="font-label text-label-md">AI Analysis</span>
+        </div>
+      </nav>
+
+      <!-- Header & Interactive State Preview Switcher -->
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <h2 class="font-headline text-headline-md text-light-on-surface">Upload Your Resume</h2>
+          <p class="font-body text-body-md text-light-on-surface-variant mt-1">
+            Upload a PDF or DOCX file (max 10 MB) to extract your skills, projects, and experience.
+          </p>
+        </div>
+
+        <!-- State Preview Switcher for UI handoff -->
+        <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-md bg-light-surface-container-low border border-light-outline-variant self-start md:self-auto" role="group" aria-label="Preview upload states">
+          <button type="button" data-state="uploaded" class="state-btn px-2.5 py-1 rounded bg-light-surface-container-lowest text-light-primary shadow-sm font-label text-label-md">Uploaded</button>
+          <button type="button" data-state="uploading" class="state-btn px-2.5 py-1 rounded text-light-on-surface-variant hover:text-light-on-surface font-label text-label-md">Progress</button>
+          <button type="button" data-state="invalid" class="state-btn px-2.5 py-1 rounded text-light-on-surface-variant hover:text-light-on-surface font-label text-label-md">Invalid Type</button>
+          <button type="button" data-state="error" class="state-btn px-2.5 py-1 rounded text-light-on-surface-variant hover:text-light-on-surface font-label text-label-md">Error</button>
+        </div>
+      </div>
+
+      <!-- Two-column Upload Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <!-- Left: Dropzone & File State Card -->
+        <section class="lg:col-span-7 bg-light-surface-container-lowest rounded-md border border-light-outline-variant p-6 shadow-sm flex flex-col gap-6">
+          <!-- Drag & Drop Zone -->
+          <label for="resume-file-input" class="cursor-pointer rounded-md border-2 border-dashed border-light-outline-variant bg-light-surface-container-low hover:border-light-primary hover:bg-light-primary-soft/20 transition-colors duration-state-change p-8 flex flex-col items-center justify-center text-center gap-3">
+            <input id="resume-file-input" type="file" accept=".pdf,.docx" class="sr-only">
+            <div class="w-12 h-12 rounded-full bg-light-primary-soft text-light-on-primary-soft flex items-center justify-center">
+              <span class="material-symbols-outlined text-[24px]" aria-hidden="true">cloud_upload</span>
+            </div>
+            <div>
+              <p class="font-title text-title-md text-light-on-surface text-balance">Drag and drop your resume here</p>
+              <p class="font-body text-body-md text-light-on-surface-variant mt-1">
+                or <span class="text-light-primary font-label underline">browse from your computer</span>
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <span class="px-2.5 py-1 rounded-full bg-light-surface-container-lowest border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant">PDF</span>
+              <span class="px-2.5 py-1 rounded-full bg-light-surface-container-lowest border border-light-outline-variant font-mono text-mono-sm text-light-on-surface-variant">DOCX</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant">Max file size: 10 MB</span>
+            </div>
+          </label>
+
+          <!-- State 1: Uploaded Successfully -->
+          <div id="state-uploaded" class="p-4 rounded-md bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-3">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-10 h-10 shrink-0 rounded bg-success-container text-on-success-container flex items-center justify-center">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">description</span>
+                </span>
+                <div class="min-w-0">
+                  <p class="font-title text-title-sm text-light-on-surface truncate">Aarav_Sharma_SWE_2026.pdf</p>
+                  <p class="font-mono text-mono-sm text-light-on-surface-variant">412 KB • PDF Document</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-md">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+                  <span>Ready</span>
+                </span>
+                <button type="button" aria-label="Remove file" class="w-8 h-8 rounded hover:bg-light-surface-container text-light-on-surface-variant hover:text-light-error flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+                </button>
+              </div>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full rounded-full bg-success" style="width: 100%;"></div>
+            </div>
+          </div>
+
+          <!-- State 2: Uploading Progress -->
+          <div id="state-uploading" hidden class="p-4 rounded-md bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-3">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-10 h-10 shrink-0 rounded bg-light-primary-soft text-light-on-primary-soft flex items-center justify-center">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">upload_file</span>
+                </span>
+                <div class="min-w-0">
+                  <p class="font-title text-title-sm text-light-on-surface truncate">Aarav_Sharma_SWE_2026.pdf</p>
+                  <p class="font-mono text-mono-sm text-light-on-surface-variant">Uploading • 280 KB / 412 KB</p>
+                </div>
+              </div>
+              <span class="font-mono text-mono-sm text-light-primary tabular-nums">68%</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full rounded-full bg-light-primary" style="width: 68%;"></div>
+            </div>
+          </div>
+
+          <!-- State 3: Invalid File Format -->
+          <div id="state-invalid" hidden role="alert" class="p-4 rounded-md bg-light-error-container border border-light-error/30 flex items-start justify-between gap-3">
+            <div class="flex items-start gap-3 min-w-0">
+              <span class="material-symbols-outlined text-light-on-error-container text-[20px] mt-0.5" aria-hidden="true">error</span>
+              <div>
+                <p class="font-title text-title-sm text-light-on-error-container">Unsupported file format: Resume_Scan.png</p>
+                <p class="font-body text-body-sm text-light-on-error-container mt-0.5">
+                  Please upload a text-selectable PDF or DOCX file (under 10 MB). Image files cannot be parsed accurately.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- State 4: Upload Error -->
+          <div id="state-error" hidden role="alert" class="p-4 rounded-md bg-light-error-container border border-light-error/30 flex items-start justify-between gap-3">
+            <div class="flex items-start gap-3 min-w-0">
+              <span class="material-symbols-outlined text-light-on-error-container text-[20px] mt-0.5" aria-hidden="true">cloud_off</span>
+              <div>
+                <p class="font-title text-title-sm text-light-on-error-container">Upload interrupted</p>
+                <p class="font-body text-body-sm text-light-on-error-container mt-0.5">
+                  We couldn’t upload Aarav_Sharma_SWE_2026.pdf due to a connection timeout. Check your network and try again.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Primary Action Row -->
+          <div class="pt-2 border-t border-light-surface-container flex flex-wrap items-center justify-between gap-3">
+            <span class="font-body text-body-sm text-light-on-surface-variant">Files are encrypted and private to your account.</span>
+            <!-- COMPONENT: button-with-icon -->
+            <a href="../job-description/JobDescriptionInput.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm hover:bg-light-primary-container transition-colors duration-state-change">
+              <span data-design-text-token="label-lg">Upload &amp; Continue</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </a>
+          </div>
+        </section>
+
+        <!-- Right: Clean Visual Illustration & Guidelines -->
+        <aside class="lg:col-span-5 flex flex-col gap-6">
+          <div class="bg-light-surface-container-lowest rounded-md border border-light-outline-variant p-5 shadow-sm flex flex-col gap-4">
+            <img src="/assets/stitch-ed6e17384d0b7672.png" alt="Illustration of a PDF resume uploading into SmartHire" class="w-full h-auto rounded object-cover">
+            <div class="flex flex-col gap-2.5 pt-2 border-t border-light-surface-container">
+              <h3 class="font-headline text-title-md text-light-on-surface">Tips for Best Parsing Results</h3>
+              <ul class="flex flex-col gap-2 text-body-md text-light-on-surface-variant">
+                <li class="flex items-start gap-2">
+                  <span class="material-symbols-outlined text-success text-[18px] mt-0.5" aria-hidden="true">check_circle</span>
+                  <span>Use standard section headings like Education, Skills, and Projects.</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="material-symbols-outlined text-success text-[18px] mt-0.5" aria-hidden="true">check_circle</span>
+                  <span>Export directly from Word, Google Docs, or LaTeX rather than scanning.</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="material-symbols-outlined text-success text-[18px] mt-0.5" aria-hidden="true">check_circle</span>
+                  <span>Keep file size under 10 MB for instant extraction.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const sidebarToggle = document.getElementById('sidebar-toggle');
+    const mobileDrawer = document.getElementById('mobile-drawer');
+    if (sidebarToggle && mobileDrawer) {
+      sidebarToggle.addEventListener('click', () => {
+        if (mobileDrawer.hasAttribute('hidden')) {
+          mobileDrawer.removeAttribute('hidden');
+        } else {
+          mobileDrawer.setAttribute('hidden', '');
+        }
+      });
+    }
+
+    const stateBtns = document.querySelectorAll('.state-btn');
+    const stateIds = ['uploaded', 'uploading', 'invalid', 'error'];
+    stateBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-state');
+        stateBtns.forEach((b) => {
+          b.classList.remove('bg-light-surface-container-lowest', 'text-light-primary', 'shadow-sm');
+          b.classList.add('text-light-on-surface-variant');
+        });
+        btn.classList.add('bg-light-surface-container-lowest', 'text-light-primary', 'shadow-sm');
+        btn.classList.remove('text-light-on-surface-variant');
+
+        stateIds.forEach((id) => {
+          const el = document.getElementById('state-' + id);
+          if (el) {
+            if (id === target) el.removeAttribute('hidden');
+            else el.setAttribute('hidden', '');
+          }
+        });
+      });
+    });
+  </script>
+
+
+</body></html>

@@ -1,0 +1,56 @@
+from fastapi import FastAPI
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.requests import Request
+
+from smarthire_backend.api.router import api_router
+from smarthire_backend.core.config import Settings, get_settings
+from smarthire_backend.core.upload_limits import ResumeRequestBodyLimitMiddleware
+from smarthire_backend.services.resume_upload import MAX_RESUME_REQUEST_BODY_BYTES
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Build the API application with explicit settings when provided."""
+    active_settings = settings or get_settings()
+    application = FastAPI(
+        title="SmartHire API",
+        description="Backend foundation for the SmartHire application.",
+        version="0.1.0",
+    )
+    application.add_middleware(
+        ResumeRequestBodyLimitMiddleware,
+        max_body_size=MAX_RESUME_REQUEST_BODY_BYTES,
+    )
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=active_settings.cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", "Authorization"],
+    )
+
+    @application.exception_handler(RequestValidationError)
+    async def handle_validation_error(
+        request: Request, error: RequestValidationError
+    ) -> JSONResponse:
+        """Avoid echoing submitted passwords in validation responses."""
+        del request
+        safe_errors = []
+        for detail in error.errors():
+            safe_detail = dict(detail)
+            location = safe_detail.get("loc", ())
+            if "password" in location:
+                safe_detail.pop("input", None)
+            safe_errors.append(safe_detail)
+        return JSONResponse(
+            status_code=422,
+            content={"detail": jsonable_encoder(safe_errors)},
+        )
+
+    application.include_router(api_router)
+    return application
+
+
+app = create_app()

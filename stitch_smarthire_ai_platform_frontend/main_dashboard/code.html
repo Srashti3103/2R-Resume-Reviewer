@@ -1,0 +1,436 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Overview — SmartHire</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'info': '#1D4ED8',
+        'on-info': '#FFFFFF',
+        'info-container': '#DBEAFE',
+        'on-info-container': '#1E3A8A',
+        'light-primary': '#00236F',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1E3A8A',
+        'light-on-primary-container': '#FFFFFF',
+        'light-primary-soft': '#DCE1FF',
+        'light-on-primary-soft': '#00164E',
+        'light-secondary': '#555D7E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D0D8FF',
+        'light-on-secondary-container': '#111A37',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF8FF',
+        'light-on-background': '#1A1B21',
+        'light-surface': '#FAF8FF',
+        'light-surface-dim': '#DAD9E1',
+        'light-surface-bright': '#FAF8FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3FA',
+        'light-surface-container': '#EEEDF4',
+        'light-surface-container-high': '#E9E7EF',
+        'light-surface-container-highest': '#E3E1E9',
+        'light-on-surface': '#1A1B21',
+        'light-surface-variant': '#E1E1EF',
+        'light-on-surface-variant': '#444651',
+        'light-outline': '#757682',
+        'light-outline-variant': '#C5C5D3',
+        'light-inverse-surface': '#2F3036',
+        'light-inverse-on-surface': '#F1F0F7',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Desktop Sidebar -->
+  <aside class="w-64 shrink-0 hidden lg:flex flex-col justify-between min-h-[1024px] bg-light-surface-container-lowest border-r border-light-outline-variant p-4" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col gap-6">
+      <a href="../main-dashboard/MainDashboard.html" class="flex items-center gap-2.5 px-2 py-1">
+        <span class="w-9 h-9 rounded bg-light-primary text-light-on-primary flex items-center justify-center">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">document_scanner</span>
+        </span>
+        <span data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface">SmartHire</span>
+      </a>
+
+      <nav class="flex flex-col gap-1" aria-label="Dashboard navigation">
+        <a href="../main-dashboard/MainDashboard.html" aria-current="page" class="flex items-center gap-3 px-3 py-2.5 rounded bg-light-primary-soft text-light-on-primary-soft font-label text-label-lg">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">dashboard</span>
+          <span>Overview</span>
+        </a>
+        <a href="../resume-upload/ResumeUpload.html" class="flex items-center gap-3 px-3 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">upload_file</span>
+          <span>Analyze Resume</span>
+        </a>
+        <a href="../my-resumes/MyResumes.html" class="flex items-center gap-3 px-3 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder_open</span>
+          <span>My Resumes</span>
+        </a>
+        <a href="../analysis-results/AnalysisResultsDashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">work</span>
+          <span>Job Matches</span>
+        </a>
+        <a href="../analysis-history/AnalysisHistory.html" class="flex items-center gap-3 px-3 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">history</span>
+          <span>Analysis History</span>
+        </a>
+        <a href="../settings/Settings.html" class="flex items-center gap-3 px-3 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+          <span>Settings</span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="pt-4 border-t border-light-surface-container flex flex-col gap-3">
+      <div class="flex items-center gap-3 px-2">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrBCCiYX1nl0YUv_Pz2TEIm5sQdeApfuXM3tc6FC1MssGlsQuQdL_LAmK96hlxQefylleundYIxQCxMYuo9Q8VbsPBsLa_89M6NGg4K7M8Q1_n2llAkxSOsZ1gy_RDXiK_55jHnczA9PGIXvncC1j4ay_NbIBgR8snK8ZY4f97DBGa1_9XyZoFhs7DSliyAkldBXdudJwiX5OnU5HU2SPb0yAms4nIdBdLxatpKXNKguepcvR5QE" alt="Aarav Sharma" class="w-9 h-9 rounded-full object-cover border border-light-outline-variant">
+        <div class="min-w-0">
+          <p class="font-title text-title-sm text-light-on-surface truncate">Aarav Sharma</p>
+          <p class="font-body text-body-sm text-light-on-surface-variant truncate">B.Tech CS • 2026</p>
+        </div>
+      </div>
+      <a href="../landing-page/LandingPage.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-error-container hover:text-light-on-error-container font-label text-label-lg transition-colors duration-state-change">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">logout</span>
+        <span>Logout</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Shell -->
+  <div class="flex-1 min-w-0 flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 bg-light-surface-container-lowest border-b border-light-outline-variant px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <button id="sidebar-toggle" type="button" aria-label="Open navigation menu" class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded border border-light-outline-variant text-light-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+        </button>
+        <h1 class="font-headline text-title-lg text-light-on-surface">Overview</h1>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <!-- COMPONENT: button-icon -->
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Open notifications" class="relative inline-flex items-center justify-center w-10 h-10 rounded bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant hover:bg-light-surface-container-low transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" aria-label="New activity" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-light-primary"></span>
+        </button>
+
+        <!-- COMPONENT: button-with-icon -->
+        <a href="../resume-upload/ResumeUpload.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm hover:bg-light-primary-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+          <span class="sm:hidden" data-design-text-token="label-lg">Analyze</span>
+          <span class="hidden sm:inline" data-design-text-token="label-lg">Analyze New Resume</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Mobile Drawer -->
+    <div id="mobile-drawer" hidden class="lg:hidden bg-light-surface-container-lowest border-b border-light-outline-variant p-4 flex flex-col gap-1">
+      <a href="../main-dashboard/MainDashboard.html" class="flex items-center gap-3 px-3 py-2 rounded bg-light-primary-soft text-light-on-primary-soft font-label text-label-lg">Overview</a>
+      <a href="../resume-upload/ResumeUpload.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant font-label text-label-lg">Analyze Resume</a>
+      <a href="../my-resumes/MyResumes.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant font-label text-label-lg">My Resumes</a>
+      <a href="../analysis-results/AnalysisResultsDashboard.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant font-label text-label-lg">Job Matches</a>
+      <a href="../analysis-history/AnalysisHistory.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant font-label text-label-lg">Analysis History</a>
+      <a href="../settings/Settings.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant font-label text-label-lg">Settings</a>
+      <a href="../landing-page/LandingPage.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-error font-label text-label-lg">Logout</a>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="p-6 lg:p-8 max-w-7xl w-full mx-auto flex flex-col gap-8">
+      <!-- Welcome Banner -->
+      <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="font-headline text-headline-md text-light-on-surface">Welcome back, Aarav</h2>
+          <p class="font-body text-body-md text-light-on-surface-variant mt-1">
+            Track your resume readiness, target job alignment, and AI improvement progress.
+          </p>
+        </div>
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-light-surface-container-low border border-light-outline-variant self-start sm:self-auto">
+          <span class="material-symbols-outlined text-light-primary text-[18px]" aria-hidden="true">description</span>
+          <span class="font-body text-body-sm text-light-on-surface">Active Resume:</span>
+          <span class="font-mono text-mono-sm text-light-primary">Aarav_Sharma_SWE_2026.pdf</span>
+        </div>
+      </section>
+
+      <!-- KPI Cards -->
+      <section class="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch" aria-label="Key metrics">
+        <!-- COMPONENT: card-elevated -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest rounded-md border border-light-outline-variant p-6 shadow-sm flex flex-col gap-3 h-full">
+          <header class="flex items-center justify-between gap-2">
+            <h3 data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface-variant">Total Resumes Analyzed</h3>
+            <span class="material-symbols-outlined text-light-primary text-[20px]" aria-hidden="true">description</span>
+          </header>
+          <div>
+            <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface tabular-nums">14</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-success mt-1">+3 analyses this week</p>
+          </div>
+        </article>
+
+        <!-- COMPONENT: card-elevated -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest rounded-md border border-light-outline-variant p-6 shadow-sm flex flex-col gap-3 h-full">
+          <header class="flex items-center justify-between gap-2">
+            <h3 data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface-variant">Average Match Score</h3>
+            <span class="material-symbols-outlined text-light-primary text-[20px]" aria-hidden="true">analytics</span>
+          </header>
+          <div>
+            <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface tabular-nums">78%</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-success mt-1">+6% improvement vs. last month</p>
+          </div>
+        </article>
+
+        <!-- COMPONENT: card-elevated -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest rounded-md border border-light-outline-variant p-6 shadow-sm flex flex-col gap-3 h-full">
+          <header class="flex items-center justify-between gap-2">
+            <h3 data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface-variant">Jobs Analyzed</h3>
+            <span class="material-symbols-outlined text-light-primary text-[20px]" aria-hidden="true">work</span>
+          </header>
+          <div>
+            <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface tabular-nums">11</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant mt-1">Across 4 internship tracks</p>
+          </div>
+        </article>
+      </section>
+
+      <!-- Main Grid: Recent Analyses + Recent Activity -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Recent Resume Analyses Table -->
+        <section class="lg:col-span-8 flex flex-col gap-4">
+          <div class="flex items-center justify-between gap-4">
+            <h3 class="font-headline text-title-lg text-light-on-surface">Recent Resume Analyses</h3>
+            <a href="../analysis-history/AnalysisHistory.html" class="font-label text-label-lg text-light-primary hover:underline">View All History</a>
+          </div>
+
+          <!-- COMPONENT: table-standard -->
+          <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full overflow-x-auto bg-light-surface-container-lowest rounded-md border border-light-outline-variant shadow-sm">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-light-surface-container-low border-b border-light-outline-variant">
+                  <th scope="col" class="px-5 py-3.5 text-light-on-surface-variant font-label">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Target Role</span>
+                  </th>
+                  <th scope="col" class="px-5 py-3.5 text-light-on-surface-variant font-label">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Match Score</span>
+                  </th>
+                  <th scope="col" class="px-5 py-3.5 text-light-on-surface-variant font-label">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Date</span>
+                  </th>
+                  <th scope="col" class="px-5 py-3.5 text-light-on-surface-variant font-label text-right">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Action</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-surface-container">
+                <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="px-5 py-4">
+                    <p data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">Backend Engineer Intern</p>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Stripe • Aarav_Sharma_SWE_2026.pdf</p>
+                  </td>
+                  <td class="px-5 py-4">
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-mono text-mono-sm tabular-nums">78%</span>
+                  </td>
+                  <td class="px-5 py-4 text-light-on-surface-variant font-body tabular-nums">
+                    <span data-design-text-token="body-md">Dec 14, 2026</span>
+                  </td>
+                  <td class="px-5 py-4 text-right">
+                    <a href="../analysis-results/AnalysisResultsDashboard.html" class="font-label text-label-lg text-light-primary hover:underline">View Report</a>
+                  </td>
+                </tr>
+
+                <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="px-5 py-4">
+                    <p data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">Software Engineer Intern</p>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Linear • Aarav_Sharma_SWE_2026.pdf</p>
+                  </td>
+                  <td class="px-5 py-4">
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-mono text-mono-sm tabular-nums">84%</span>
+                  </td>
+                  <td class="px-5 py-4 text-light-on-surface-variant font-body tabular-nums">
+                    <span data-design-text-token="body-md">Dec 11, 2026</span>
+                  </td>
+                  <td class="px-5 py-4 text-right">
+                    <a href="../analysis-results/AnalysisResultsDashboard.html" class="font-label text-label-lg text-light-primary hover:underline">View Report</a>
+                  </td>
+                </tr>
+
+                <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="px-5 py-4">
+                    <p data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">Cloud Platform Intern</p>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Datadog • Aarav_Cloud_Resume_v2.docx</p>
+                  </td>
+                  <td class="px-5 py-4">
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container font-mono text-mono-sm tabular-nums">71%</span>
+                  </td>
+                  <td class="px-5 py-4 text-light-on-surface-variant font-body tabular-nums">
+                    <span data-design-text-token="body-md">Dec 08, 2026</span>
+                  </td>
+                  <td class="px-5 py-4 text-right">
+                    <a href="../analysis-results/AnalysisResultsDashboard.html" class="font-label text-label-lg text-light-primary hover:underline">View Report</a>
+                  </td>
+                </tr>
+
+                <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="px-5 py-4">
+                    <p data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">Associate Backend Developer</p>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Razorpay • Aarav_Sharma_SWE_2026.pdf</p>
+                  </td>
+                  <td class="px-5 py-4">
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-mono text-mono-sm tabular-nums">82%</span>
+                  </td>
+                  <td class="px-5 py-4 text-light-on-surface-variant font-body tabular-nums">
+                    <span data-design-text-token="body-md">Dec 04, 2026</span>
+                  </td>
+                  <td class="px-5 py-4 text-right">
+                    <a href="../analysis-results/AnalysisResultsDashboard.html" class="font-label text-label-lg text-light-primary hover:underline">View Report</a>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Recent Activity Feed -->
+        <section class="lg:col-span-4 flex flex-col gap-4">
+          <h3 class="font-headline text-title-lg text-light-on-surface">Recent Activity</h3>
+
+          <div class="bg-light-surface-container-lowest rounded-md border border-light-outline-variant p-5 shadow-sm flex flex-col gap-5">
+            <div class="flex items-start gap-3">
+              <span class="w-8 h-8 shrink-0 rounded-full bg-success-container text-on-success-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+              </span>
+              <div class="min-w-0">
+                <p class="font-title text-title-sm text-light-on-surface">Stripe analysis completed</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant mt-0.5">Scored 78% match with 3 missing skills flagged.</p>
+                <p class="font-mono text-mono-sm text-light-on-surface-variant mt-1">2 hours ago</p>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3 pt-4 border-t border-light-surface-container">
+              <span class="w-8 h-8 shrink-0 rounded-full bg-light-primary-soft text-light-on-primary-soft flex items-center justify-center">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">upload_file</span>
+              </span>
+              <div class="min-w-0">
+                <p class="font-title text-title-sm text-light-on-surface">Uploaded new resume version</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant mt-0.5">Aarav_Sharma_SWE_2026.pdf (412 KB)</p>
+                <p class="font-mono text-mono-sm text-light-on-surface-variant mt-1">Dec 14, 2026</p>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3 pt-4 border-t border-light-surface-container">
+              <span class="w-8 h-8 shrink-0 rounded-full bg-info-container text-on-info-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">bookmark</span>
+              </span>
+              <div class="min-w-0">
+                <p class="font-title text-title-sm text-light-on-surface">Saved Linear match report</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant mt-0.5">Exported 5 AI bullet recommendations.</p>
+                <p class="font-mono text-mono-sm text-light-on-surface-variant mt-1">Dec 11, 2026</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const sidebarToggle = document.getElementById('sidebar-toggle');
+    const mobileDrawer = document.getElementById('mobile-drawer');
+    if (sidebarToggle && mobileDrawer) {
+      sidebarToggle.addEventListener('click', () => {
+        if (mobileDrawer.hasAttribute('hidden')) {
+          mobileDrawer.removeAttribute('hidden');
+        } else {
+          mobileDrawer.setAttribute('hidden', '');
+        }
+      });
+    }
+  </script>
+
+
+</body></html>
