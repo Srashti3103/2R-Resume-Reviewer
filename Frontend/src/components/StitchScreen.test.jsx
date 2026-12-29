@@ -35,40 +35,37 @@ describe('Stitch screen interactions', () => {
     expect(menu.hasAttribute('hidden')).toBe(false);
   });
 
-  it('validates job details and explains that analysis is not connected', async () => {
+  it('validates job details and does not start an analysis', async () => {
     const user = userEvent.setup();
     renderRoute(job, 'job');
     for (const id of ['job-title', 'company-name', 'job-description']) await user.clear(document.getElementById(id));
-    await user.click(screen.getByRole('button', { name: /Analyze Resume/ }));
-    expect((await screen.findByRole('alert')).textContent).toContain('Add a job title, company, and job description');
+    await user.click(screen.getByRole('button', { name: /Save Job Description/ }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Enter a title');
     expect(document.getElementById('job-title').getAttribute('aria-invalid')).toBe('true');
 
     await user.type(document.getElementById('job-title'), 'QA Engineer');
     await user.type(document.getElementById('company-name'), 'Example Co');
     await user.type(document.getElementById('job-description'), 'Build reliable software.');
-    await user.click(screen.getByRole('button', { name: /Analyze Resume/ }));
-    expect((await screen.findByRole('status')).textContent).toContain('Analysis is not connected');
+    await user.click(screen.getByRole('button', { name: /Save Job Description/ }));
+    expect((await screen.findByRole('status')).textContent).toContain('Saving a job description is not connected');
   });
 
-  it('labels the history search and supports tab arrow-key navigation', () => {
+  it('labels history search and removes sample results from the live result screen', () => {
     renderRoute(history, 'history');
     expect(screen.getByRole('searchbox', { name: 'Search analysis history' })).toBeTruthy();
 
     cleanup();
     renderRoute(results, 'results');
-    const tabs = screen.getAllByRole('tab');
-    tabs[0].focus();
-    fireEvent.keyDown(tabs[0], { key: 'ArrowRight' });
-    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByText('Good Match')).toBeNull();
+    expect(screen.queryByText('8 Matched')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Analyze Another Job' }).getAttribute('href')).toBe('/job-description');
   });
 
-  it('filters the sample history rows by entered text', async () => {
-    const user = userEvent.setup();
+  it('does not render demo history rows in the live history screen', () => {
     renderRoute(history, 'history');
-    const rows = [...document.querySelectorAll('.history-row')];
-    expect(rows.length).toBeGreaterThan(1);
-    await user.type(screen.getByRole('searchbox', { name: 'Search analysis history' }), 'stripe');
-    await waitFor(() => expect(rows.some((row) => row.hasAttribute('hidden'))).toBe(true));
+    expect(document.querySelectorAll('.history-row')).toHaveLength(0);
+    expect(screen.getByRole('heading', { name: 'No analysis history yet' })).toBeTruthy();
+    expect(document.body.textContent).not.toContain('Stripe');
   });
 
   it('supports authentication tabs and password visibility without authenticating', async () => {
@@ -123,20 +120,17 @@ describe('Stitch screen interactions', () => {
     expect(await screen.findByRole('heading', { name: 'Upload route reached' })).toBeTruthy();
   });
 
-  it('shows honest save and report feedback instead of claiming completed actions', async () => {
-    const user = userEvent.setup();
+  it('removes nonfunctional report actions from the real analysis result screen', () => {
     renderRoute(results, 'results');
-    await user.click(screen.getByRole('button', { name: 'Save Analysis' }));
-    expect(await screen.findByText('This preview does not save analyses.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: /Download Report/ }));
-    expect(await screen.findByText('Report downloads are not available in this frontend preview.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save Analysis' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Download Report/ })).toBeNull();
   });
 
   it('validates selected resume files locally without claiming upload', async () => {
     renderRoute((await import('../exports/resume_upload.html?raw')).default, 'upload');
     const input = document.getElementById('resume-file-input');
     fireEvent.change(input, { target: { files: [new File(['resume'], 'sample.pdf', { type: 'application/pdf' })] } });
-    expect((await screen.findByRole('status')).textContent).toContain('sample.pdf selected locally');
+    expect((await screen.findByRole('status')).textContent).toContain('sample.pdf selected. Select Upload & Continue');
   });
 
   it.each([
@@ -149,7 +143,7 @@ describe('Stitch screen interactions', () => {
 
   it.each([
     '/dashboard', '/upload-resume', '/job-description', '/analysis/loading',
-    '/analysis/results', '/resumes', '/history', '/settings',
+    '/analysis/results', '/analysis/results/42', '/resumes', '/history', '/settings',
   ])('redirects unauthenticated visitors from %s to login', async (path) => {
     window.history.pushState({}, '', path);
     render(<StrictMode><App /></StrictMode>);

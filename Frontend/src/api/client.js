@@ -7,6 +7,8 @@ const errorMessages = {
   401: 'Authentication failed. Check your credentials or sign in again.',
   409: 'An account with this email already exists.',
   422: 'Please check the submitted information.',
+  404: 'The requested item could not be found.',
+  413: 'The selected upload is too large.',
 };
 
 /** A safe, consistent error returned by the SmartHire API client. */
@@ -25,12 +27,18 @@ function messageForStatus(status) {
   return 'The request could not be completed. Please try again.';
 }
 
-/** Send a JSON request and return parsed JSON without exposing server details. */
+/** Send a JSON or multipart request without exposing server details. */
 export async function requestJson(path, { method = 'GET', body, token, headers } = {}) {
   const requestHeaders = new Headers(headers);
   requestHeaders.set('Accept', 'application/json');
 
-  if (body !== undefined) requestHeaders.set('Content-Type', 'application/json');
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (isFormData) {
+    // The browser must add the multipart boundary to this header itself.
+    requestHeaders.delete('Content-Type');
+  } else if (body !== undefined) {
+    requestHeaders.set('Content-Type', 'application/json');
+  }
   if (typeof token === 'string' && token.length > 0) {
     requestHeaders.set('Authorization', `Bearer ${token}`);
   }
@@ -40,10 +48,17 @@ export async function requestJson(path, { method = 'GET', body, token, headers }
     response = await fetch(`${apiBaseUrl}${path}`, {
       method,
       headers: requestHeaders,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : (isFormData ? body : JSON.stringify(body)),
     });
   } catch {
     throw new ApiError(0, 'Could not connect to SmartHire. Please try again.', 'NETWORK_ERROR');
+  }
+
+  if (response.status === 204) return undefined;
+
+  if (!response.ok) {
+    // Status-based messages intentionally ignore backend response details.
+    throw new ApiError(response.status, messageForStatus(response.status), 'HTTP_ERROR');
   }
 
   let payload;
@@ -52,16 +67,9 @@ export async function requestJson(path, { method = 'GET', body, token, headers }
   } catch {
     throw new ApiError(
       response.status,
-      response.ok
-        ? 'SmartHire returned an unexpected response.'
-        : messageForStatus(response.status),
-      response.ok ? 'INVALID_RESPONSE' : 'HTTP_ERROR',
+      'SmartHire returned an unexpected response.',
+      'INVALID_RESPONSE',
     );
-  }
-
-  if (!response.ok) {
-    // Deliberately do not forward backend detail strings, which may contain internals.
-    throw new ApiError(response.status, messageForStatus(response.status));
   }
 
   return payload;

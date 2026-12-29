@@ -8,6 +8,12 @@ const destinations = {
   'AnalysisHistory.html': '/history', 'Settings.html': '/settings',
   'LandingPage.html': '/', 'Authentication.html': '/login', 'JobDescriptionInput.html': '/job-description',
 };
+const EMPTY_RESUMES = [];
+const EMPTY_RESUME_LIST = {};
+const EMPTY_ANALYSES = [];
+const EMPTY_ANALYSIS_LIST = {};
+const EMPTY_DASHBOARD_DATA = {};
+const DASHBOARD_COUNT_LIMIT = 100;
 
 function replaceText(value, replacements) {
   return replacements.reduce((text, [from, to]) => text.replaceAll(from, to), value);
@@ -19,7 +25,122 @@ function escapeHtml(value) {
   })[character]);
 }
 
-function prepare(source, screen, profile) {
+function formatResumeDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleDateString();
+}
+
+function formatResumeSize(value) {
+  if (!Number.isFinite(value)) return 'Size unavailable';
+  if (value < 1024 * 1024) return `${Math.max(1, Math.round(value / 1024))} KB`;
+  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function resumeCard(resume) {
+  const id = escapeHtml(resume.id);
+  const filename = escapeHtml(resume.original_filename || resume.filename || 'Resume');
+  const filenameExtension = (resume.original_filename || resume.filename || '').split('.').pop();
+  const fileType = escapeHtml(
+    ['pdf', 'docx'].includes(filenameExtension?.toLowerCase())
+      ? filenameExtension.toUpperCase()
+      : (resume.media_type?.split('/').pop()?.toUpperCase() || 'File'),
+  );
+  const uploaded = escapeHtml(formatResumeDate(resume.created_at));
+  const size = escapeHtml(formatResumeSize(resume.file_size_bytes));
+  return `<article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="resume-card bg-light-surface-container-lowest rounded-md border border-light-outline-variant p-6 shadow-sm flex flex-col justify-between gap-4 h-full">
+    <div class="flex flex-col gap-3">
+      <div class="flex items-start justify-between gap-3">
+        <span class="w-10 h-10 shrink-0 rounded bg-light-primary-soft text-light-on-primary-soft flex items-center justify-center"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">description</span></span>
+        <span class="px-2.5 py-1 rounded-full bg-light-surface-container text-light-on-surface-variant font-mono text-mono-sm">${fileType}</span>
+      </div>
+      <div><h3 class="font-headline text-title-md text-light-on-surface break-words">${filename}</h3>
+        <p class="font-body text-body-sm text-light-on-surface-variant mt-1">Uploaded ${uploaded} · ${size}</p>
+      </div>
+      <p class="pt-2 font-body text-body-sm text-light-on-surface-variant">Resume ID ${id}</p>
+    </div>
+    <footer class="pt-4 border-t border-light-surface-container flex items-center justify-between gap-3">
+      <button type="button" data-resume-view="${id}" class="font-label text-label-lg text-light-primary hover:underline">View Details</button>
+      <button type="button" data-resume-delete="${id}" class="inline-flex items-center gap-1 font-label text-label-md text-light-on-surface-variant hover:text-light-error"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">delete</span><span>Delete</span></button>
+    </footer>
+  </article>`;
+}
+
+function analysisRow(analysis) {
+  const score = Number(analysis.match_score);
+  const scoreText = Number.isFinite(score) ? `${score.toFixed(2).replace(/\.00$/, '')}%` : 'Unavailable';
+  const title = escapeHtml(analysis.job_title || 'Job title unavailable');
+  const filename = escapeHtml(analysis.resume_filename || 'Resume unavailable');
+  const date = escapeHtml(formatResumeDate(analysis.created_at));
+  const id = encodeURIComponent(String(analysis.id));
+  const badge = score >= 80 ? 'bg-success-container text-on-success-container'
+    : score >= 70 ? 'bg-warning-container text-on-warning-container'
+      : 'bg-light-surface-container text-light-on-surface-variant';
+  return `<tr class="history-row hover:bg-light-surface-container-low transition-colors" data-title="${title.toLowerCase()}" data-resume="${filename.toLowerCase()}" data-score="${Number.isFinite(score) ? score : 0}">
+    <td class="px-5 py-4 font-title text-title-sm text-light-on-surface">${title}</td>
+    <td class="px-5 py-4 font-body text-body-md text-light-on-surface-variant break-all">${filename}</td>
+    <td class="px-5 py-4"><span class="px-2.5 py-1 rounded-full ${badge} font-mono text-mono-sm tabular-nums">${scoreText}</span></td>
+    <td class="px-5 py-4 font-body text-body-md text-light-on-surface-variant tabular-nums">${date}</td>
+    <td class="px-5 py-4 text-right"><a href="/analysis/results/${id}" class="font-label text-label-lg text-light-primary hover:underline">View Report</a></td>
+  </tr>`;
+}
+
+function dashboardDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleDateString();
+}
+
+function dashboardAnalysisRow(analysis) {
+  const title = escapeHtml(analysis.job_title || 'Job title unavailable');
+  const filename = escapeHtml(analysis.resume_filename || 'Resume unavailable');
+  const score = Number(analysis.match_score);
+  const scoreText = Number.isFinite(score) ? `${score.toFixed(2).replace(/\.00$/, '')}%` : 'Unavailable';
+  const date = escapeHtml(dashboardDate(analysis.created_at));
+  const id = encodeURIComponent(String(analysis.id));
+  const scoreClass = score >= 80 ? 'bg-success-container text-on-success-container'
+    : score >= 70 ? 'bg-warning-container text-on-warning-container'
+      : 'bg-light-surface-container text-light-on-surface-variant';
+  return `<tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+    <td class="px-5 py-4"><p class="font-title text-title-sm text-light-on-surface">${title}</p><p class="font-body text-body-sm text-light-on-surface-variant">${filename}</p></td>
+    <td class="px-5 py-4"><span class="inline-flex items-center px-2.5 py-1 rounded-full ${scoreClass} font-mono text-mono-sm tabular-nums">${scoreText}</span></td>
+    <td class="px-5 py-4 text-light-on-surface-variant font-body tabular-nums">${date}</td>
+    <td class="px-5 py-4 text-right"><a href="/analysis/results/${id}" class="font-label text-label-lg text-light-primary hover:underline">View Report</a></td>
+  </tr>`;
+}
+
+function dashboardActivityItem(activity) {
+  const icon = activity.kind === 'analysis' ? 'check_circle' : activity.kind === 'resume' ? 'upload_file' : 'work';
+  const iconClass = activity.kind === 'analysis' ? 'bg-success-container text-on-success-container'
+    : activity.kind === 'resume' ? 'bg-light-primary-soft text-light-on-primary-soft'
+      : 'bg-info-container text-on-info-container';
+  return `<div class="flex items-start gap-3 ${activity.first ? '' : 'pt-4 border-t border-light-surface-container'}">
+    <span class="w-8 h-8 shrink-0 rounded-full ${iconClass} flex items-center justify-center"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">${icon}</span></span>
+    <div class="min-w-0"><p class="font-title text-title-sm text-light-on-surface">${escapeHtml(activity.title)}</p><p class="font-body text-body-sm text-light-on-surface-variant mt-0.5">${escapeHtml(activity.detail)}</p><p class="font-mono text-mono-sm text-light-on-surface-variant mt-1">${escapeHtml(dashboardDate(activity.created_at))}</p></div>
+  </div>`;
+}
+
+function recentDashboardActivity(data, loading, error) {
+  if (loading) return '<p class="font-body text-body-sm text-light-on-surface-variant" role="status">Loading recent activity…</p>';
+  if (error) return '<p class="font-body text-body-sm text-light-on-surface-variant">Recent activity is unavailable.</p>';
+  const activities = [
+    ...(data?.analyses || []).map((item) => ({
+      kind: 'analysis', title: 'Analysis completed',
+      detail: `${item.job_title || 'Job title unavailable'} · ${Number.isFinite(Number(item.match_score)) ? `${Number(item.match_score).toFixed(2).replace(/\.00$/, '')}% match` : 'Score unavailable'}`,
+      created_at: item.created_at,
+    })),
+    ...(data?.resumes || []).map((item) => ({
+      kind: 'resume', title: 'Resume uploaded', detail: item.original_filename || 'Resume filename unavailable', created_at: item.created_at,
+    })),
+    ...(data?.jobDescriptions || []).map((item) => ({
+      kind: 'job', title: 'Job description saved', detail: item.title || 'Job title unavailable', created_at: item.created_at,
+    })),
+  ].filter((item) => !Number.isNaN(new Date(item.created_at).getTime()))
+    .sort((left, right) => new Date(right.created_at) - new Date(left.created_at))
+    .slice(0, 5);
+  if (!activities.length) return '<p class="font-body text-body-sm text-light-on-surface-variant">No recent activity yet.</p>';
+  return activities.map((activity, index) => dashboardActivityItem({ ...activity, first: index === 0 })).join('');
+}
+
+function prepare(source, screen, profile, resumes = [], resumeList = {}, analyses = [], analysisList = {}, dashboardData = {}) {
   const body = source.match(/<body\b([^>]*)>([\s\S]*?)<\/body>/i);
   const bodyClass = body?.[1].match(/class=["']([^"']*)["']/i)?.[1] || '';
   let html = body?.[2] || '';
@@ -34,6 +155,85 @@ function prepare(source, screen, profile) {
       .replace(/(<input\b[^>]*id=["']login-password["'][^>]*)\s+value=["'][^"']*["']/i, '$1')
       .replace(/(<input\b[^>]*id=["']signup-name["'][^>]*)>/i, '$1 maxlength="160">')
       .replace(/(<input\b[^>]*id=["'](?:login-password|signup-password)["'][^>]*)>/gi, '$1 maxlength="128">');
+  }
+  if (screen === 'upload') {
+    scripts = [];
+    html = html.replace(/<div\b[^>]*aria-label=["']Preview upload states["'][^>]*>[\s\S]*?<\/div>/i, '');
+    for (const state of ['uploaded', 'uploading', 'invalid', 'error']) {
+      html = html.replace(new RegExp(`(<div\\b[^>]*id=["']state-${state}["'][^>]*)(>)`, 'i'), '$1 hidden$2');
+    }
+    html = html.replace(
+      /<a href="\.\.\/job-description\/JobDescriptionInput\.html"([^>]*)>([\s\S]*?)<\/a>/i,
+      '<button id="submit-resume-upload" type="button"$1>$2</button><div id="resume-upload-feedback-slot" class="pt-3" aria-live="polite"></div>',
+    );
+  }
+  if (screen === 'loading') {
+    scripts = [];
+    html = html.replace(/<button\b[^>]*id=["']btn-(?:progress|error)-view["'][^>]*>[\s\S]*?<\/button>/gi, '');
+    html = html.replace(/<main\b([^>]*)>[\s\S]*?<\/main>/i, '<main$1><div id="analysis-loading-slot" class="w-full"></div></main>');
+  }
+  if (screen === 'results') {
+    scripts = [];
+    html = html.replace(/<main\b([^>]*)>[\s\S]*?<\/main>/i, '<main$1><div id="analysis-results-slot" class="w-full"></div></main>');
+    html = html.replace(/<button\b[^>]*id=["']save-analysis-btn["'][^>]*>[\s\S]*?<\/button>/i, '');
+    html = html.replace(/<button\b[^>]*id=["']download-report-btn["'][^>]*>[\s\S]*?<\/button>/i, '');
+  }
+  if (screen === 'resumes') {
+    scripts = [];
+    html = html.replace(/<div\b[^>]*aria-label=["']Preview list or empty state["'][^>]*>[\s\S]*?<\/div>/i, '');
+    const cards = resumes.map(resumeCard).join('');
+    html = html.replace(
+      /(<section\b[^>]*id=["']resumes-grid["'][^>]*>)[\s\S]*?(<\/section>)/i,
+      (_match, opening, closing) => `${opening}${cards}${closing}`,
+    );
+    const empty = !resumeList.loading && !resumeList.error && resumes.length === 0;
+    html = html.replace(
+      /<section\b([^>]*id=["']resumes-empty["'][^>]*)>/i,
+      (_match, attributes) => `<section${empty ? attributes.replace(/\s+hidden(?:=["'][^"']*["'])?/i, '') : (attributes.includes('hidden') ? attributes : `${attributes} hidden`)}>`,
+    );
+    const gridStart = html.indexOf('id="resumes-grid"');
+    const gridClose = html.indexOf('</section>', gridStart);
+    if (gridStart >= 0 && gridClose >= 0) {
+      const afterGrid = gridClose + '</section>'.length;
+      const hasPrevious = (resumeList.offset || 0) > 0;
+      const hasNext = Boolean(resumeList.hasNext);
+      const pagination = (hasPrevious || hasNext)
+        ? `<nav class="flex items-center justify-center gap-4" aria-label="Resume pages"><button type="button" data-resume-page="previous" ${hasPrevious ? '' : 'disabled'} class="px-3 py-2 rounded border border-light-outline-variant font-label text-label-md disabled:opacity-50">Previous</button><span class="font-body text-body-sm text-light-on-surface-variant">Page ${Math.floor((resumeList.offset || 0) / (resumeList.limit || 20)) + 1}</span><button type="button" data-resume-page="next" ${hasNext ? '' : 'disabled'} class="px-3 py-2 rounded border border-light-outline-variant font-label text-label-md disabled:opacity-50">Next</button></nav>`
+        : '';
+      html = `${html.slice(0, afterGrid)}<div id="resume-list-feedback-slot" class="py-2" aria-live="polite"></div>${pagination}${html.slice(afterGrid)}`;
+    }
+  }
+  if (screen === 'history') {
+    html = html.replace(/(<th\b[^>]*>\s*<span[^>]*>)[\s\S]*?(<\/span>\s*<\/th>)/i, '$1Job Title$2');
+    html = html.replace(/Company<\/span>/i, 'Resume Filename</span>');
+    html = html.replace(/(<tbody\b[^>]*id=["']history-tbody["'][^>]*>)[\s\S]*?(<\/tbody>)/i, `$1${analyses.map(analysisRow).join('')}$2`);
+    const isLoading = Boolean(analysisList.loading);
+    const hasError = Boolean(analysisList.error);
+    const isEmpty = !isLoading && !hasError && analyses.length === 0 && !(analysisList.offset > 0);
+    const toggleSectionHidden = (id, hidden) => {
+      html = html.replace(new RegExp(`<section\\b(?=[^>]*id=["']${id}["'])[^>]*>`, 'i'), (opening) => {
+        const withoutHidden = opening.replace(/\s+hidden(?:=["'][^"']*["'])?/i, '');
+        return hidden ? withoutHidden.replace(/>$/, ' hidden>') : withoutHidden;
+      });
+    };
+    toggleSectionHidden('history-table-section', isLoading || hasError || isEmpty);
+    toggleSectionHidden('history-empty-section', !isEmpty);
+    const tableEnd = html.indexOf('</section>', html.indexOf('id="history-table-section"')) + '</section>'.length;
+    if (tableEnd >= '</section>'.length) {
+      const currentPage = Math.floor((analysisList.offset || 0) / (analysisList.limit || 20)) + 1;
+      const hasPrevious = (analysisList.offset || 0) > 0;
+      const pagination = !isLoading && !hasError && (hasPrevious || analysisList.hasNext)
+        ? `<nav class="mt-4 flex items-center justify-center gap-4" aria-label="Analysis history pages"><button type="button" data-history-page="previous" ${hasPrevious ? '' : 'disabled'} class="px-3 py-2 rounded border border-light-outline-variant font-label text-label-md disabled:opacity-50">Previous</button><span class="font-body text-body-sm text-light-on-surface-variant">Page ${currentPage}</span><button type="button" data-history-page="next" ${analysisList.hasNext ? '' : 'disabled'} class="px-3 py-2 rounded border border-light-outline-variant font-label text-label-md disabled:opacity-50">Next</button></nav>`
+        : '';
+      const error = hasError
+        ? `<div class="py-3 flex flex-wrap items-center gap-3" role="alert"><p class="font-body text-body-sm text-light-error">${escapeHtml(analysisList.error)}</p>${analysisList.expired ? '<a href="/login" class="font-label text-label-md text-light-primary underline">Sign in again</a>' : '<button type="button" data-analysis-list-retry class="font-label text-label-md text-light-primary underline">Try again</button>'}</div>`
+        : '';
+      const feedback = isLoading ? '<p class="py-3 font-body text-body-sm text-light-on-surface-variant" role="status">Loading your analysis history…</p>' : error;
+      html = `${html.slice(0, tableEnd)}<div id="history-list-feedback-slot">${feedback}</div>${pagination}${html.slice(tableEnd)}`;
+    }
+    scripts = scripts.map((code) => code
+      .replace("const company = row.getAttribute('data-company') || '';", "const resume = row.getAttribute('data-resume') || '';" )
+      .replace('title.includes(q) || company.includes(q)', 'title.includes(q) || resume.includes(q)'));
   }
   if (screen === 'dashboard') {
     const email = typeof profile?.email === 'string' && profile.email.trim()
@@ -52,24 +252,88 @@ function prepare(source, screen, profile) {
       ['Welcome back, Aarav', `Welcome back, ${safeFirstName}`],
       ['Aarav_Sharma_SWE_2026.pdf', 'Sample_Resume.pdf'],
       ['Aarav_Cloud_Resume_v2.docx', 'Sample_Cloud_Resume_v2.docx'],
-      ['Active Resume:', 'Sample Resume:'],
+      ['Active Resume:', 'Latest Resume:'],
     ]);
     html = html.replace(
       /(<p class="font-body text-body-sm text-light-on-surface-variant truncate">)B\.Tech CS[^<]*(<\/p>)/,
       `$1${safeEmail}$2`,
     );
+    html = html.replace(
+      'Track your resume readiness, target job alignment, and AI improvement progress.',
+      'Your resumes, saved roles, and analysis results in one place.',
+    );
+    const dashboardLoading = Boolean(dashboardData.loading);
+    const dashboardError = Boolean(dashboardData.error);
+    const loadedAnalyses = Array.isArray(dashboardData.analyses) ? dashboardData.analyses : [];
+    const loadedResumes = Array.isArray(dashboardData.resumes) ? dashboardData.resumes : [];
+    const loadedJobs = Array.isArray(dashboardData.jobDescriptions) ? dashboardData.jobDescriptions : [];
+    const metricValue = (records) => records.length === DASHBOARD_COUNT_LIMIT ? `${DASHBOARD_COUNT_LIMIT}+` : String(records.length);
+    const recentScores = loadedAnalyses.slice(0, 20).map((item) => Number(item.match_score)).filter(Number.isFinite);
+    const average = recentScores.length
+      ? `${(recentScores.reduce((sum, score) => sum + score, 0) / recentScores.length).toFixed(1)}%`
+      : '—';
+    const metricValues = dashboardLoading || dashboardError
+      ? ['—', '—', '—']
+      : [metricValue(loadedResumes), average, metricValue(loadedJobs)];
+    const metricCaptions = dashboardLoading
+      ? ['Loading saved resumes…', 'Loading recent analyses…', 'Loading saved job descriptions…']
+      : dashboardError
+        ? ['Data unavailable', 'Data unavailable', 'Data unavailable']
+        : [
+          loadedResumes.length === DASHBOARD_COUNT_LIMIT ? 'First 100 records; more may exist' : 'Saved resume files',
+          recentScores.length ? `Based on the latest ${recentScores.length} analyses` : 'No analyses yet',
+          loadedJobs.length === DASHBOARD_COUNT_LIMIT ? 'First 100 records; more may exist' : 'Saved job descriptions',
+        ];
+    html = html.replace(/Total Resumes Analyzed/g, 'Saved Resumes')
+      .replace('Average Match Score', 'Average Match Score (latest 20)')
+      .replace('Jobs Analyzed', 'Saved Job Descriptions');
+    html = html.replace(/(<section\b[^>]*aria-label=["']Key metrics["'][^>]*>)([\s\S]*?)(<\/section>)/i, (_match, opening, body, closing) => {
+      let index = 0;
+      const metrics = body.replace(/<article\b[\s\S]*?<\/article>/gi, (article) => {
+        const value = metricValues[index] ?? '—';
+        const caption = metricCaptions[index] ?? '';
+        index += 1;
+        return article
+          .replace(/(<p\b[^>]*data-design-text-token=["']headline-lg["'][^>]*>)[\s\S]*?(<\/p>)/i, `$1${value}$2`)
+          .replace(/(<p\b[^>]*data-design-text-token=["']body-sm["'][^>]*>)[\s\S]*?(<\/p>)/i, `$1${caption}$2`);
+      });
+      return `${opening}${metrics}${closing}`;
+    });
+    const latestResume = dashboardLoading ? 'Loading…' : dashboardError ? 'Unavailable' : loadedResumes[0]?.original_filename || 'No resume uploaded';
+    html = html.replace(/(<span class="font-mono text-mono-sm text-light-primary">)[\s\S]*?(<\/span>)/i, (_match, opening, closing) => `${opening}${escapeHtml(latestResume)}${closing}`);
+    const analysisRows = dashboardLoading
+      ? '<tr><td colspan="4" class="px-5 py-5 font-body text-body-sm text-light-on-surface-variant" role="status">Loading recent analyses…</td></tr>'
+      : dashboardError
+        ? '<tr><td colspan="4" class="px-5 py-5 font-body text-body-sm text-light-on-surface-variant">Recent analyses are unavailable.</td></tr>'
+        : loadedAnalyses.length
+          ? loadedAnalyses.slice(0, 5).map(dashboardAnalysisRow).join('')
+          : '<tr><td colspan="4" class="px-5 py-5 font-body text-body-sm text-light-on-surface-variant">No analyses yet. Start an analysis to see a report here.</td></tr>';
+    html = html.replace(/(<tbody\b[^>]*class=["']divide-y divide-light-surface-container["'][^>]*>)[\s\S]*?(<\/tbody>)/i, (_match, opening, closing) => `${opening}${analysisRows}${closing}`);
+    html = html.replace(/<section\b(?=[^>]*class=["'][^"']*lg:col-span-4)[^>]*>[\s\S]*?<\/section>/i, `<section class="lg:col-span-4 flex flex-col gap-4"><h3 class="font-headline text-title-lg text-light-on-surface">Recent Activity</h3><div class="bg-light-surface-container-lowest rounded-md border border-light-outline-variant p-5 shadow-sm flex flex-col gap-5">${recentDashboardActivity(dashboardData, dashboardLoading, dashboardError)}</div></section>`);
+    const dashboardFeedback = dashboardLoading
+      ? '<p class="mb-1 font-body text-body-sm text-light-on-surface-variant" role="status">Loading your dashboard…</p>'
+      : dashboardError
+        ? `<div class="mb-1 flex flex-wrap items-center gap-3" role="alert"><p class="font-body text-body-sm text-light-error">${escapeHtml(dashboardData.error)}</p>${dashboardData.expired ? '<a href="/login" class="font-label text-label-md text-light-primary underline">Sign in again</a>' : '<button type="button" data-dashboard-retry class="font-label text-label-md text-light-primary underline">Try again</button>'}</div>`
+        : '';
+    html = html.replace(/(<main\b[^>]*>)/i, `$1${dashboardFeedback}`);
   }
   html = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  if (screen === 'results') {
+    html = html.replace('href="../resume-upload/ResumeUpload.html" data-component-id="button-secondary"', 'href="/job-description" data-component-id="button-secondary"');
+  }
   html = html.replace(/href=["']([^"']+)["']/gi, (whole, href) => {
     const file = href.split('/').pop().split('#')[0];
     return destinations[file] ? `href="${destinations[file]}"` : whole;
   });
-
   if (screen === 'history') {
     html = html.replace(/(<input\b[^>]*id=["']history-search["'][^>]*>)/i, '<label class="sr-only" for="history-search">Search analysis history</label>$1');
   }
   if (screen === 'job') {
     html = html.replace(/(<form\b[^>]*id=["']jd-form["'][^>]*>[\s\S]*?)(<\/form>)/i, '$1<div id="job-form-feedback-slot"></div>$2');
+    html = html.replace(/(<input\b[^>]*id=["']job-title["'][^>]*)\s+value=["'][^"']*["']/i, '$1 maxlength="200"');
+    html = html.replace(/(<input\b[^>]*id=["']company-name["'][^>]*)\s+value=["'][^"']*["']/i, '$1 maxlength="200"');
+    html = html.replace(/(<textarea\b[^>]*id=["']job-description["'][^>]*>)[\s\S]*?(<\/textarea>)/i, '$1$2');
+    html = html.replace(/(<form\b[^>]*id=["']jd-form["'][^>]*>[\s\S]*?<\/form>)/i, '$1<div id="job-management-slot" class="mt-8"></div>');
   }
   if (screen === 'auth') {
     for (const id of ['login-form', 'signup-form']) {
@@ -98,26 +362,17 @@ function prepare(source, screen, profile) {
     ['This will permanently delete all 3 saved resumes and 14 analysis reports. This action cannot be undone.', 'Account deletion is not connected in this frontend preview. No account or data will be deleted.'],
     ['Confirm Delete', 'Close preview'],
   ];
-  html = replaceText(html, userFacingReplacements);
-  scripts = scripts.map((code) => replaceText(code, userFacingReplacements));
+  const replacements = screen === 'dashboard'
+    ? userFacingReplacements.filter(([sample]) => ![
+      'Stripe analysis completed', 'Uploaded new resume version', 'Saved Linear match report',
+    ].includes(sample))
+    : userFacingReplacements;
+  html = replaceText(html, replacements);
+  scripts = scripts.map((code) => replaceText(code, replacements));
 
-  if (['dashboard', 'results', 'resumes', 'history'].includes(screen)) {
-    const note = {
-      dashboard: 'Sample statistics and activity are demo data; only your account profile is real.',
-      results: 'Example report only; no resume analysis has been run.',
-      resumes: 'Example resume entries only; no files are stored.',
-      history: 'Example history entries only; no analyses are stored.',
-    }[screen];
-    html = html.replace(/(<h1\b[^>]*>[\s\S]*?<\/h1>)/i, `$1<p class="font-body text-body-sm text-light-on-surface-variant mt-1">${note}</p>`);
-  }
-  if (screen === 'loading') {
-    html = html.replace(/(<h1\b[^>]*>[\s\S]*?<\/h1>)/i, '$1<p class="font-body text-body-sm text-light-on-surface-variant mt-1">Progress states are a preview; no analysis is running.</p>');
-  }
   if (screen === 'job') {
-    html = html.replace(/(<h1\b[^>]*>[\s\S]*?<\/h1>)/i, '$1<p class="font-body text-body-sm text-light-on-surface-variant mt-1">Example job details. Submitting checks these fields locally; no analysis runs.</p>');
-  }
-  if (screen === 'upload') {
-    html = html.replace(/(<h2\b[^>]*>Upload Your Resume<\/h2>)/i, '$1<p class="font-body text-body-sm text-light-on-surface-variant mt-1">Upload states are previews. File selection is checked locally and does not upload a document.</p>');
+    html = html.replace(/(<h1\b[^>]*>[\s\S]*?<\/h1>)/i, '$1<p class="font-body text-body-sm text-light-on-surface-variant mt-1">Save a job description and choose a resume for a future analysis.</p>');
+    html = html.replace(/(<button\b[^>]*type=["']submit["'][^>]*>[\s\S]*?<span[^>]*>)(Analyze Resume)(<\/span>)/i, '$1Save Job Description$3');
   }
   if (screen === 'settings') {
     html = html.replace(/(<h1\b[^>]*>[\s\S]*?<\/h1>)/i, '$1<p class="font-body text-body-sm text-light-on-surface-variant mt-1">Profile values are examples; changes are not stored.</p>');
@@ -126,22 +381,74 @@ function prepare(source, screen, profile) {
   return { bodyClass, html, scripts };
 }
 
-export default function StitchScreen({ source, screen, onAuthSubmit, profile }) {
+export default function StitchScreen({
+  source,
+  screen,
+  onAuthSubmit,
+  profile,
+  onResumeFileSelected,
+  onResumeUpload,
+  isResumeUploading = false,
+  hasResumeFile = false,
+  uploadFeedback,
+  resumes = EMPTY_RESUMES,
+  resumeList = EMPTY_RESUME_LIST,
+  analyses = EMPTY_ANALYSES,
+  analysisList = EMPTY_ANALYSIS_LIST,
+  dashboardData = EMPTY_DASHBOARD_DATA,
+  onResumeView,
+  onResumeDelete,
+  onResumePageChange,
+  onResumeListRetry,
+  onAnalysisPageChange,
+  onAnalysisListRetry,
+  onDashboardRetry,
+  jobSubmitting = false,
+  onJobSubmit,
+  children,
+}) {
   const navigate = useNavigate();
   const mountRef = useRef(null);
-  const parsed = useMemo(() => prepare(source, screen, profile), [profile, source, screen]);
+  const parsed = useMemo(
+    () => prepare(source, screen, profile, resumes, resumeList, analyses, analysisList, dashboardData),
+    [analysisList, analyses, dashboardData, profile, resumeList, resumes, source, screen],
+  );
   const [jobFeedback, setJobFeedback] = useState(null);
   const [authFeedback, setAuthFeedback] = useState(null);
   const [fileFeedback, setFileFeedback] = useState('');
-  const [feedbackTargets, setFeedbackTargets] = useState({ job: null, file: null, auth: {} });
+  const [fileFeedbackKind, setFileFeedbackKind] = useState('info');
+  const [feedbackTargets, setFeedbackTargets] = useState({ job: null, file: null, auth: {}, upload: null, resumes: null });
+  const [analysisContentTarget, setAnalysisContentTarget] = useState(null);
 
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return undefined;
+    const analysisSlot = screen === 'loading' ? '#analysis-loading-slot' : screen === 'results' ? '#analysis-results-slot' : '';
+    setAnalysisContentTarget(analysisSlot ? mount.querySelector(analysisSlot) : null);
     const jobSlot = mount.querySelector('#job-form-feedback-slot');
     const fileSlot = mount.querySelector('#resume-file-feedback-slot');
+    const uploadSlot = mount.querySelector('#resume-upload-feedback-slot');
+    const resumesSlot = mount.querySelector('#resume-list-feedback-slot');
     const authSlots = Object.fromEntries(['login-form', 'signup-form'].map((id) => [id, mount.querySelector(`#${id}-react-feedback-slot`)]));
-    if (jobSlot || fileSlot || Object.values(authSlots).some(Boolean)) setFeedbackTargets({ job: jobSlot, file: fileSlot, auth: authSlots });
+    if (jobSlot || fileSlot || uploadSlot || resumesSlot || Object.values(authSlots).some(Boolean)) {
+      setFeedbackTargets({ job: jobSlot, file: fileSlot, auth: authSlots, upload: uploadSlot, resumes: resumesSlot });
+    }
+    const uploadButton = mount.querySelector('#submit-resume-upload');
+    if (uploadButton) {
+      uploadButton.disabled = isResumeUploading || !hasResumeFile;
+      uploadButton.setAttribute('aria-busy', String(isResumeUploading));
+      const label = uploadButton.querySelector('[data-design-text-token="label-lg"]');
+      if (label) label.textContent = isResumeUploading ? 'Uploading…' : 'Upload & Continue';
+    }
+    if (screen === 'job') {
+      const submitButton = mount.querySelector('#jd-form button[type="submit"]');
+      if (submitButton) {
+        submitButton.disabled = jobSubmitting;
+        submitButton.setAttribute('aria-busy', String(jobSubmitting));
+        const label = submitButton.querySelector('[data-design-text-token="label-lg"]');
+        if (label) label.textContent = jobSubmitting ? 'Saving…' : 'Save Job Description';
+      }
+    }
     const deleteTrigger = mount.querySelector('#open-delete-modal');
     deleteTrigger?.setAttribute('aria-controls', 'delete-modal');
     deleteTrigger?.setAttribute('aria-expanded', 'false');
@@ -160,6 +467,46 @@ export default function StitchScreen({ source, screen, onAuthSubmit, profile }) 
 
     const onClick = (event) => {
       if (event.defaultPrevented) return;
+      const uploadButtonTarget = event.target.closest?.('#submit-resume-upload');
+      if (uploadButtonTarget) {
+        event.preventDefault();
+        if (!isResumeUploading) onResumeUpload?.();
+        return;
+      }
+      const viewResume = event.target.closest?.('[data-resume-view]');
+      if (viewResume) {
+        event.preventDefault();
+        onResumeView?.(viewResume.getAttribute('data-resume-view'));
+        return;
+      }
+      const deleteResume = event.target.closest?.('[data-resume-delete]');
+      if (deleteResume) {
+        event.preventDefault();
+        onResumeDelete?.(deleteResume.getAttribute('data-resume-delete'));
+        return;
+      }
+      const pageButton = event.target.closest?.('[data-resume-page]');
+      if (pageButton && !pageButton.disabled) {
+        onResumePageChange?.(pageButton.getAttribute('data-resume-page'));
+        return;
+      }
+      if (event.target.closest?.('[data-resume-list-retry]')) {
+        onResumeListRetry?.();
+        return;
+      }
+      const historyPageButton = event.target.closest?.('[data-history-page]');
+      if (historyPageButton && !historyPageButton.disabled) {
+        onAnalysisPageChange?.(historyPageButton.getAttribute('data-history-page'));
+        return;
+      }
+      if (event.target.closest?.('[data-analysis-list-retry]')) {
+        onAnalysisListRetry?.();
+        return;
+      }
+      if (event.target.closest?.('[data-dashboard-retry]')) {
+        onDashboardRetry?.();
+        return;
+      }
       const anchor = event.target.closest?.('a[href]');
       if (anchor) {
         const href = anchor.getAttribute('href');
@@ -245,8 +592,16 @@ export default function StitchScreen({ source, screen, onAuthSubmit, profile }) 
         return;
       }
       if (event.target.id !== 'jd-form') return;
-      const fields = ['job-title', 'company-name', 'job-description'].map((id) => mount.querySelector(`#${id}`)).filter(Boolean);
-      const invalid = fields.filter((field) => !field.value.trim());
+      const title = mount.querySelector('#job-title');
+      const company = mount.querySelector('#company-name');
+      const description = mount.querySelector('#job-description');
+      const fields = [title, company, description].filter(Boolean);
+      const invalid = fields.filter((field) => {
+        const length = field.value.trim().length;
+        if (field === title) return length < 1 || length > 200;
+        if (field === description) return length < 1 || length > 50000;
+        return length > 200;
+      });
       fields.forEach((field) => {
         const isInvalid = invalid.includes(field);
         field.setAttribute('aria-invalid', String(isInvalid));
@@ -254,10 +609,17 @@ export default function StitchScreen({ source, screen, onAuthSubmit, profile }) 
         else field.removeAttribute('aria-describedby');
       });
       if (invalid.length) {
-        setJobFeedback({ kind: 'error', text: 'Add a job title, company, and job description to continue.' });
+        setJobFeedback({ kind: 'error', text: 'Enter a title (1–200 characters) and description (1–50,000 characters). Company is optional and may be up to 200 characters.' });
         invalid[0].focus();
-      } else {
-        setJobFeedback({ kind: 'info', text: 'Details look complete. Analysis is not connected in this frontend yet.' });
+      } else if (!jobSubmitting) {
+        setJobFeedback(null);
+        if (!onJobSubmit) {
+          setJobFeedback({ kind: 'info', text: 'Saving a job description is not connected.' });
+          return;
+        }
+        Promise.resolve(onJobSubmit({ title: title.value.trim(), description: description.value.trim(), ...(company?.value.trim() ? { company: company.value.trim() } : {}) }))
+          .then((message) => setJobFeedback({ kind: 'success', text: message || 'Job description saved.' }))
+          .catch((error) => setJobFeedback({ kind: 'error', text: error?.message || 'Unable to save this job description. Please try again.' }));
       }
     };
 
@@ -277,10 +639,23 @@ export default function StitchScreen({ source, screen, onAuthSubmit, profile }) 
     const fileInput = mount.querySelector('#resume-file-input');
     const onFile = (event) => {
       const file = event.target.files?.[0];
-      if (!file) return;
-      if (!/\.(pdf|docx)$/i.test(file.name)) setFileFeedback('Choose a PDF or DOCX resume.');
-      else if (file.size > 10 * 1024 * 1024) setFileFeedback('The selected file is larger than 10 MB.');
-      else setFileFeedback(`${file.name} selected locally. It has not been uploaded.`);
+      if (!file) {
+        onResumeFileSelected?.(null);
+        setFileFeedback('');
+        setFileFeedbackKind('info');
+      } else if (!/\.(pdf|docx)$/i.test(file.name)) {
+        onResumeFileSelected?.(null);
+        setFileFeedback('Choose a PDF or DOCX resume.');
+        setFileFeedbackKind('error');
+      } else if (file.size > 10 * 1024 * 1024) {
+        onResumeFileSelected?.(null);
+        setFileFeedback('The selected file is larger than 10 MB.');
+        setFileFeedbackKind('error');
+      } else {
+        onResumeFileSelected?.(file);
+        setFileFeedback(`${file.name} selected. Select Upload & Continue to save it.`);
+        setFileFeedbackKind('info');
+      }
     };
 
     let focusFrame;
@@ -338,12 +713,35 @@ export default function StitchScreen({ source, screen, onAuthSubmit, profile }) 
       scriptCleanups.forEach((removeListener) => removeListener());
       if (focusFrame) cancelAnimationFrame(focusFrame);
     };
-  }, [navigate, onAuthSubmit, parsed, screen]);
+  }, [
+    hasResumeFile,
+    isResumeUploading,
+    jobSubmitting,
+    navigate,
+    onAuthSubmit,
+    onResumeDelete,
+    onResumeFileSelected,
+    onResumeListRetry,
+    onResumePageChange,
+    onAnalysisPageChange,
+    onAnalysisListRetry,
+    onDashboardRetry,
+    onResumeUpload,
+    onResumeView,
+    onJobSubmit,
+    parsed,
+    screen,
+  ]);
 
   return <>
     <div className={parsed.bodyClass} ref={mountRef} dangerouslySetInnerHTML={{ __html: parsed.html }} />
-    {feedbackTargets.job && createPortal(jobFeedback && <p className={`mt-3 font-body text-body-sm ${jobFeedback.kind === 'error' ? 'text-light-error' : 'text-light-on-surface-variant'}`} role={jobFeedback.kind === 'error' ? 'alert' : 'status'}>{jobFeedback.text}</p>, feedbackTargets.job)}
-    {feedbackTargets.file && createPortal(fileFeedback && <p className="mt-2 font-body text-body-sm text-light-on-surface-variant" role="status">{fileFeedback}</p>, feedbackTargets.file)}
+    {feedbackTargets.job && createPortal(<>{jobSubmitting && <p className="mt-3 font-body text-body-sm text-light-on-surface-variant" role="status">Saving job description…</p>}{jobFeedback && <p className={`mt-3 font-body text-body-sm ${jobFeedback.kind === 'error' ? 'text-light-error' : 'text-light-on-surface-variant'}`} role={jobFeedback.kind === 'error' ? 'alert' : 'status'}>{jobFeedback.text}</p>}</>, feedbackTargets.job)}
+    {feedbackTargets.file && createPortal(fileFeedback && <p className={`mt-2 font-body text-body-sm ${fileFeedbackKind === 'error' ? 'text-light-error' : 'text-light-on-surface-variant'}`} role={fileFeedbackKind === 'error' ? 'alert' : 'status'}>{fileFeedback}</p>, feedbackTargets.file)}
+    {feedbackTargets.upload && uploadFeedback && createPortal(<p className={`font-body text-body-sm ${uploadFeedback.kind === 'error' ? 'text-light-error' : 'text-light-on-surface-variant'}`} role={uploadFeedback.kind === 'error' ? 'alert' : 'status'}>{uploadFeedback.text}{uploadFeedback.kind === 'success' && <> <a className="font-label text-light-primary underline" href="/resumes">View My Resumes</a></>}</p>, feedbackTargets.upload)}
+    {feedbackTargets.resumes && resumeList.loading && createPortal(<p className="font-body text-body-sm text-light-on-surface-variant" role="status">Loading your resumes…</p>, feedbackTargets.resumes)}
+    {feedbackTargets.resumes && resumeList.error && createPortal(<div className="flex flex-wrap items-center gap-3" role="alert"><p className="font-body text-body-sm text-light-error">{resumeList.error}</p><button type="button" data-resume-list-retry className="font-label text-label-md text-light-primary underline">Try again</button></div>, feedbackTargets.resumes)}
     {authFeedback && feedbackTargets.auth[authFeedback.form] && createPortal(<p className={`mt-3 font-body text-body-sm ${authFeedback.kind === 'error' ? 'text-light-error' : 'text-light-on-surface-variant'}`} role={authFeedback.kind === 'error' ? 'alert' : 'status'}>{authFeedback.text}</p>, feedbackTargets.auth[authFeedback.form])}
+    {children && analysisContentTarget && createPortal(children, analysisContentTarget)}
+    {children && !analysisContentTarget && screen !== 'loading' && screen !== 'results' && children}
   </>;
 }

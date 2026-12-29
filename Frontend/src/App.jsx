@@ -17,6 +17,7 @@ const SettingsPage = lazy(() => import('./screens/SettingsPage.jsx'));
 const routeScreens = [
   ['/', LandingPage, false], ['/login', AuthenticationPage, false], ['/dashboard', DashboardPage, true], ['/upload-resume', ResumeUploadPage, true],
   ['/job-description', JobDescriptionPage, true], ['/analysis/loading', AnalysisLoadingPage, true], ['/analysis/results', AnalysisResultsPage, true],
+  ['/analysis/results/:analysisId', AnalysisResultsPage, true],
   ['/resumes', MyResumesPage, true], ['/history', AnalysisHistoryPage, true], ['/settings', SettingsPage, true],
 ];
 
