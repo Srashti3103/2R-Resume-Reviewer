@@ -49,12 +49,26 @@ _ACTION_WORDS = re.compile(
     r"write|wrote|test|tested|automate|automated|analyze|analyzed|"
     r"support|supported|deliver|delivered|reduce|reduced|increase|increased|"
     r"coordinate|coordinated|maintain|maintained|configure|configured|"
-    r"migrate|migrated|integrate|integrated|use|used|work|worked)\b",
+    r"migrate|migrated|integrate|integrated|use|used|work|worked|"
+    r"launch|launched|deploy|deployed|resolve|resolved|document|documented|"
+    r"optimize|optimized|streamline|streamlined|secure|secured|"
+    r"collaborate|collaborated|conduct|conducted|research|researched|"
+    r"debug|debugged|mentor|mentored|present|presented)\b",
     re.IGNORECASE,
 )
 _SECTION_HEADINGS = {
     "experience", "work experience", "projects", "education", "skills",
     "technical skills", "summary", "profile", "certifications", "achievements",
+    "professional experience", "employment history", "work history", "selected projects",
+    "personal projects", "technical projects", "licenses", "awards", "publications",
+    "volunteer experience", "references", "coursework", "professional development",
+    "professional certifications", "education and certifications", "education & certifications",
+    "certifications and licenses", "certifications & licenses",
+}
+_EXCLUDED_CONTENT_SECTIONS = {
+    "education", "certifications", "licenses", "coursework", "professional development",
+    "education and certifications", "education & certifications",
+    "certifications and licenses", "certifications & licenses",
 }
 _TRUNCATED_ENDING = re.compile(r"(?:\.\.\.|…|,|\b(?:and|with|including|such as))\s*$", re.IGNORECASE)
 
@@ -70,6 +84,12 @@ class ImprovementSuggestionQueryError(Exception):
 def _clean_candidate_line(line: str) -> str:
     """Remove common list prefixes for heuristic checks, not for returned text."""
     return re.sub(r"^\s*(?:[-*•▪◦‣]+|\d+[.)])\s*", "", line).strip()
+
+
+def _section_heading(line: str) -> str | None:
+    """Return a recognized standalone heading after removing simple decoration."""
+    candidate = _clean_candidate_line(line).casefold().rstrip(":").strip()
+    return candidate if candidate in _SECTION_HEADINGS else None
 
 
 def _statement_suggestion(line: str, *, scan_cut_line: bool = False) -> StatementSuggestion | None:
@@ -133,8 +153,20 @@ def identify_statement_suggestions(extracted_text: str | None) -> tuple[list[Sta
         scan_truncated = True
 
     suggestions: list[StatementSuggestion] = []
+    seen_candidates: set[str] = set()
+    excluded_section = False
     for index, line in enumerate(lines):
         if not line.strip():
+            continue
+        heading = _section_heading(line)
+        if heading is not None:
+            excluded_section = heading in _EXCLUDED_CONTENT_SECTIONS
+            continue
+        if excluded_section:
+            continue
+
+        candidate_key = re.sub(r"\s+", " ", _clean_candidate_line(line)).casefold()
+        if candidate_key in seen_candidates:
             continue
         scan_cut_line = (
             character_limit_reached
@@ -144,6 +176,7 @@ def identify_statement_suggestions(extracted_text: str | None) -> tuple[list[Sta
         suggestion = _statement_suggestion(line, scan_cut_line=scan_cut_line)
         if suggestion is not None:
             suggestions.append(suggestion)
+            seen_candidates.add(candidate_key)
             if len(suggestions) >= MAX_SUGGESTIONS:
                 scan_truncated = scan_truncated or index < len(lines) - 1
                 break

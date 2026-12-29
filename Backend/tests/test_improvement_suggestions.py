@@ -136,6 +136,56 @@ def test_clear_statement_and_section_heading_are_not_flagged() -> None:
     assert truncated is False
 
 
+def test_education_and_certification_entries_are_excluded_until_next_section() -> None:
+    text = (
+        "EDUCATION:\n"
+        "Bachelor of Science in Computer Science\n"
+        "North Valley University\n"
+        "GPA: 3.9\n"
+        "CERTIFICATIONS\n"
+        "AWS Certified Cloud Practitioner\n"
+        "PROJECTS\n"
+        "Backend systems across several internal teams."
+    )
+
+    suggestions, truncated = improvement.identify_statement_suggestions(text)
+
+    assert [item.source_excerpt for item in suggestions] == [
+        "Backend systems across several internal teams."
+    ]
+    assert suggestions[0].issue_code == "unclear_action"
+    assert truncated is False
+
+
+def test_clear_action_oriented_project_bullets_are_not_flagged() -> None:
+    text = (
+        "Projects\n"
+        "- Launched and documented an internal API for reporting workflows.\n"
+        "- Debugged and resolved request validation failures."
+    )
+
+    suggestions, truncated = improvement.identify_statement_suggestions(text)
+
+    assert suggestions == []
+    assert truncated is False
+
+
+def test_duplicate_clarity_lines_return_only_one_suggestion() -> None:
+    text = (
+        "Projects\n"
+        "Backend systems across several teams.\n"
+        "  backend   systems across several teams.  \n"
+        "Built and tested an API."
+    )
+
+    suggestions, truncated = improvement.identify_statement_suggestions(text)
+
+    assert len(suggestions) == 1
+    assert suggestions[0].source_excerpt == "Backend systems across several teams."
+    assert suggestions[0].issue_code == "unclear_action"
+    assert truncated is False
+
+
 @pytest.mark.parametrize("text", [None, "", "  \n\t "])
 def test_empty_resume_text_returns_no_statement_suggestions(text: str | None) -> None:
     suggestions, truncated = improvement.identify_statement_suggestions(text)
