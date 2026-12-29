@@ -17,6 +17,7 @@ from pypdf import PdfReader
 from sqlalchemy.orm import Session
 
 from smarthire_backend.models.entities import Resume, User
+from smarthire_backend.services.skill_extraction import replace_resume_skills
 
 MAX_RESUME_SIZE_BYTES = 10 * 1024 * 1024
 CHUNK_SIZE_BYTES = 64 * 1024
@@ -285,6 +286,7 @@ def persist_resume(
         )
         session.add(resume)
         session.flush()
+        replace_resume_skills(session, resume_id=resume.id, text=resume.extracted_text)
         session.refresh(resume)
         session.commit()
         return resume
