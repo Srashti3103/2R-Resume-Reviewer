@@ -6,7 +6,14 @@ import {
   useRef,
   useState,
 } from 'react';
-import { fetchCurrentUser, loginUser, registerUser } from '../api/auth.js';
+import {
+  fetchCurrentUser,
+  deleteCurrentUser,
+  loginUser,
+  registerUser,
+  updateCurrentPassword,
+  updateCurrentUser,
+} from '../api/auth.js';
 import { ApiError } from '../api/client.js';
 
 const AuthContext = createContext(null);
@@ -115,11 +122,89 @@ export function AuthProvider({ children }) {
     }
   }, [accessToken, beginOperation, endOperation]);
 
+  const updateProfile = useCallback(async (displayName) => {
+    if (!accessToken) {
+      setUser(null);
+      throw new ApiError(401, 'Authentication failed. Check your credentials or sign in again.');
+    }
+
+    const operationId = authOperation.current;
+    const token = accessToken;
+    beginOperation();
+    try {
+      const profile = publicProfile(await updateCurrentUser(displayName, token));
+      if (operationId !== authOperation.current) return null;
+      setUser(profile);
+      return profile;
+    } catch (error) {
+      if (operationId !== authOperation.current) return null;
+      if (error instanceof ApiError && error.status === 401) {
+        setAccessToken(null);
+        setUser(null);
+      }
+      throw safeError(error, 'Unable to update your profile. Please try again.');
+    } finally {
+      endOperation();
+    }
+  }, [accessToken, beginOperation, endOperation]);
+
   const logout = useCallback(() => {
     authOperation.current += 1;
     setAccessToken(null);
     setUser(null);
   }, []);
+
+  const changePassword = useCallback(async (currentPassword, newPassword) => {
+    if (!accessToken) {
+      setUser(null);
+      throw new ApiError(401, 'Authentication failed. Check your credentials or sign in again.');
+    }
+
+    const operationId = authOperation.current;
+    const token = accessToken;
+    beginOperation();
+    try {
+      await updateCurrentPassword(currentPassword, newPassword, token);
+      if (operationId !== authOperation.current) return null;
+      logout();
+      return true;
+    } catch (error) {
+      if (operationId !== authOperation.current) return null;
+      if (error instanceof ApiError && error.status === 401) {
+        setAccessToken(null);
+        setUser(null);
+      }
+      throw safeError(error, 'Unable to update your password. Please try again.');
+    } finally {
+      endOperation();
+    }
+  }, [accessToken, beginOperation, endOperation, logout]);
+
+  const deleteAccount = useCallback(async (currentPassword) => {
+    if (!accessToken) {
+      setUser(null);
+      throw new ApiError(401, 'Authentication failed. Check your credentials or sign in again.');
+    }
+
+    const operationId = authOperation.current;
+    const token = accessToken;
+    beginOperation();
+    try {
+      await deleteCurrentUser(currentPassword, token);
+      if (operationId !== authOperation.current) return null;
+      logout();
+      return true;
+    } catch (error) {
+      if (operationId !== authOperation.current) return null;
+      if (error instanceof ApiError && error.status === 401) {
+        setAccessToken(null);
+        setUser(null);
+      }
+      throw safeError(error, 'We could not confirm whether account deletion finished. Please try again.');
+    } finally {
+      endOperation();
+    }
+  }, [accessToken, beginOperation, endOperation, logout]);
 
   const value = useMemo(() => ({
     user,
@@ -130,7 +215,10 @@ export function AuthProvider({ children }) {
     register,
     logout,
     loadCurrentUser,
-  }), [user, accessToken, isLoading, login, register, logout, loadCurrentUser]);
+    updateProfile,
+    changePassword,
+    deleteAccount,
+  }), [user, accessToken, isLoading, login, register, logout, loadCurrentUser, updateProfile, changePassword, deleteAccount]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -142,4 +230,9 @@ export function useAuth() {
     throw new Error('useAuth must be used inside an AuthProvider');
   }
   return context;
+}
+
+/** Access authentication state when available, without requiring an AuthProvider. */
+export function useOptionalAuth() {
+  return useContext(AuthContext);
 }

@@ -7,7 +7,7 @@ import { ApiError } from '../api/client.js';
 
 const getAnalyses = vi.hoisted(() => vi.fn());
 vi.mock('../api/analyses.js', () => ({ getAnalyses }));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ accessToken: 'history-token' }) }));
+vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ accessToken: 'history-token' }), useOptionalAuth: () => null }));
 
 const records = [
   { id: 42, job_title: 'Backend Engineer', resume_filename: 'resume-backend.pdf', match_score: '82.50', created_at: '2026-06-20T10:00:00Z' },

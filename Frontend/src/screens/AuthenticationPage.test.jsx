@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import AuthenticationPage from './AuthenticationPage.jsx';
 
 const auth = vi.hoisted(() => ({ login: vi.fn(), register: vi.fn() }));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => auth }));
+vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => auth, useOptionalAuth: () => null }));
 
 function ReturnDestination() {
   const location = useLocation();
@@ -58,6 +58,20 @@ describe('AuthenticationPage API integration', () => {
     await user.click(screen.getByRole('button', { name: 'Sign In to SmartHire' }));
 
     expect((await screen.findByTestId('return-location')).textContent).toBe('/settings?tab=profile#security');
+  });
+
+  it('shows the password-updated notice passed through route state', async () => {
+    renderPage([{ pathname: '/login', state: { passwordUpdated: true } }]);
+
+    expect((await screen.findByRole('status')).textContent)
+      .toBe('Password updated. Sign in again with your new password.');
+  });
+
+  it('shows the account-deleted notice passed through route state', async () => {
+    renderPage([{ pathname: '/login', state: { accountDeleted: true } }]);
+
+    expect((await screen.findByRole('status')).textContent)
+      .toBe('Your account and associated data were deleted.');
   });
 
   it('shows a safe login failure message and stays on the form', async () => {

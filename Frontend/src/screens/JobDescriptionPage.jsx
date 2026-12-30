@@ -27,11 +27,17 @@ export default function JobDescriptionPage() {
   const [jobOffset, setJobOffset] = useState(0);
   const [jobList, setJobList] = useState({ loading: true, error: '', hasNext: false });
   const [resumes, setResumes] = useState([]);
-  const [resumeList, setResumeList] = useState({ loading: true, error: '' });
+  const [resumeOffset, setResumeOffset] = useState(0);
+  const [resumeList, setResumeList] = useState({ loading: true, error: '', hasNext: false });
   const [selectedResumeId, setSelectedResumeId] = useState('');
+  const [selectedResume, setSelectedResume] = useState(null);
   const [selectedJobDescriptionId, setSelectedJobDescriptionId] = useState('');
   const [jobSubmitting, setJobSubmitting] = useState(false);
   const submitLock = useRef(false);
+  const resumeRequestPending = useRef(false);
+  const resumeRequestId = useRef(0);
+  const resumeOffsetRef = useRef(0);
+  const resumeRequestOffset = useRef(0);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
@@ -53,15 +59,31 @@ export default function JobDescriptionPage() {
     }
   }, [accessToken]);
 
-  const loadResumes = useCallback(async () => {
-    if (!accessToken) return;
-    setResumeList({ loading: true, error: '' });
+  const loadResumes = useCallback(async (offset = 0) => {
+    if (!accessToken || resumeRequestPending.current) return;
+    resumeRequestPending.current = true;
+    const requestId = ++resumeRequestId.current;
+    resumeRequestOffset.current = offset;
+    setResumeList((current) => ({ ...current, loading: true, error: '' }));
     try {
-      const records = await getResumes(accessToken, PAGE_SIZE, 0);
-      setResumes(Array.isArray(records) ? records : []);
-      setResumeList({ loading: false, error: '' });
+      const records = await getResumes(accessToken, PAGE_SIZE, offset);
+      if (requestId !== resumeRequestId.current) return;
+      const page = Array.isArray(records) ? records : [];
+      setResumes(page);
+      setResumeOffset(offset);
+      resumeOffsetRef.current = offset;
+      setResumeList({ loading: false, error: '', hasNext: page.length === PAGE_SIZE });
     } catch (error) {
-      setResumeList({ loading: false, error: safeError(error, 'Unable to load uploaded resumes.') });
+      if (requestId === resumeRequestId.current) {
+        setResumeList((current) => ({
+          ...current,
+          loading: false,
+          error: safeError(error, 'Unable to load uploaded resumes.'),
+          hasNext: false,
+        }));
+      }
+    } finally {
+      if (requestId === resumeRequestId.current) resumeRequestPending.current = false;
     }
   }, [accessToken]);
 
@@ -125,6 +147,16 @@ export default function JobDescriptionPage() {
     && Number.isSafeInteger(Number(selectedJobDescriptionId))
     && Number(selectedJobDescriptionId) > 0;
 
+  const changeResumePage = (direction) => {
+    if (resumeList.loading || resumeRequestPending.current) return;
+    const nextOffset = direction === 'next'
+      ? resumeOffset + PAGE_SIZE
+      : Math.max(0, resumeOffset - PAGE_SIZE);
+    if (direction === 'next' && !resumeList.hasNext) return;
+    if (direction !== 'next' && resumeOffset === 0) return;
+    loadResumes(nextOffset);
+  };
+
   const startAnalysis = () => {
     if (!selectedIdsAreValid) return;
     navigate('/analysis/loading', {
@@ -144,12 +176,29 @@ export default function JobDescriptionPage() {
     <section className="mx-auto max-w-6xl px-6 pb-12 flex flex-col gap-8" aria-label="Job description management">
       <div className="bg-light-surface-container-lowest rounded-md border border-light-outline-variant p-6 shadow-sm flex flex-col gap-3">
         <h2 className="font-headline text-title-lg text-light-on-surface">Choose a resume</h2>
-        <p className="font-body text-body-sm text-light-on-surface-variant">Selection is held on this screen for a future step. Choosing a resume does not start an analysis.</p>
-        {resumeList.loading ? <p role="status" className="font-body text-body-sm text-light-on-surface-variant">Loading resumes…</p>
-          : resumeList.error ? <div role="alert" className="flex flex-wrap items-center gap-3"><span className="font-body text-body-sm text-light-error">{resumeList.error}</span><button type="button" onClick={loadResumes} className="font-label text-label-md text-light-primary underline">Try again</button></div>
-            : resumes.length ? <label className="font-label text-label-lg text-light-on-surface">Resume<select aria-label="Select a resume" value={selectedResumeId} onChange={(event) => setSelectedResumeId(event.target.value)} className="mt-2 block w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 font-body text-body-md"><option value="">Choose an uploaded resume</option>{resumes.map((resume) => <option key={resume.id} value={String(resume.id)}>{resume.original_filename} · Uploaded {displayDate(resume.created_at)}</option>)}</select></label>
-              : <p className="font-body text-body-sm text-light-on-surface-variant">No uploaded resumes yet. <Link to="/upload-resume" className="font-label text-light-primary underline">Upload a resume</Link></p>}
-        {selectedResumeId && <p className="font-body text-body-sm text-light-on-surface-variant" role="status">Resume selected. No analysis has been performed.</p>}
+        <p className="font-body text-body-sm text-light-on-surface-variant">Select a saved resume and job description, then start a skill-match analysis when you’re ready.</p>
+        {resumeList.loading && <p role="status" className="font-body text-body-sm text-light-on-surface-variant">Loading resumes…</p>}
+        {resumeList.error && <div role="alert" className="flex flex-wrap items-center gap-3"><span className="font-body text-body-sm text-light-error">{resumeList.error}</span><button type="button" onClick={() => loadResumes(resumeRequestOffset.current)} className="font-label text-label-md text-light-primary underline">Try again</button></div>}
+        {!resumeList.loading && !resumeList.error && !resumes.length && resumeOffset === 0
+          && <p className="font-body text-body-sm text-light-on-surface-variant">No uploaded resumes yet. <Link to="/upload-resume" className="font-label text-light-primary underline">Upload a resume</Link></p>}
+        {!resumeList.loading && !resumeList.error && !resumes.length && resumeOffset > 0
+          && <p className="font-body text-body-sm text-light-on-surface-variant">No resumes are available on this page.</p>}
+        {resumes.length > 0 && <label className="font-label text-label-lg text-light-on-surface">Resume<select aria-label="Select a resume" disabled={resumeList.loading} value={selectedResumeId} onChange={(event) => {
+                const nextId = event.target.value;
+                setSelectedResumeId(nextId);
+                setSelectedResume(resumes.find((resume) => String(resume.id) === nextId) || (String(selectedResume?.id) === nextId ? selectedResume : null));
+              }} className="mt-2 block w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 font-body text-body-md">
+                <option value="">Choose an uploaded resume</option>
+                {selectedResume && !resumes.some((resume) => String(resume.id) === String(selectedResume.id))
+                  && <option value={String(selectedResume.id)}>{selectedResume.original_filename} · Selected from another page</option>}
+                {resumes.map((resume) => <option key={resume.id} value={String(resume.id)}>{resume.original_filename} · Uploaded {displayDate(resume.created_at)}</option>)}
+              </select></label>}
+        {(resumeOffset > 0 || resumeList.hasNext) && <nav className="flex items-center gap-3" aria-label="Resume selection pages">
+          <button type="button" disabled={resumeOffset === 0 || resumeList.loading} onClick={() => changeResumePage('previous')} className="px-3 py-2 rounded border border-light-outline-variant font-label text-label-md disabled:opacity-50">Previous</button>
+          <span className="font-body text-body-sm text-light-on-surface-variant">Page {Math.floor(resumeOffset / PAGE_SIZE) + 1}</span>
+          <button type="button" disabled={!resumeList.hasNext || resumeList.loading} onClick={() => changeResumePage('next')} className="px-3 py-2 rounded border border-light-outline-variant font-label text-label-md disabled:opacity-50">Next</button>
+        </nav>}
+        {selectedResumeId && <p className="font-body text-body-sm text-light-on-surface-variant" role="status">Resume selected.</p>}
       </div>
 
       <section className="flex flex-col gap-4" aria-labelledby="saved-jobs-heading">

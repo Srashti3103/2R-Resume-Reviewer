@@ -7,7 +7,7 @@ import { ApiError } from '../api/client.js';
 
 const analysesApi = vi.hoisted(() => ({ getAnalysis: vi.fn(), getImprovementSuggestions: vi.fn() }));
 vi.mock('../api/analyses.js', () => analysesApi);
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ accessToken: 'analysis-token' }) }));
+vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ accessToken: 'analysis-token' }), useOptionalAuth: () => null }));
 
 const result = {
   id: 37,

@@ -23,3 +23,30 @@ export function loginUser({ email, password }) {
 export function fetchCurrentUser(accessToken) {
   return requestJson('/api/users/me', { token: accessToken });
 }
+
+/** Update the display name for the authenticated user. */
+export function updateCurrentUser(displayName, accessToken) {
+  return requestJson('/api/users/me', {
+    method: 'PATCH',
+    body: { display_name: displayName },
+    token: accessToken,
+  });
+}
+
+/** Change the authenticated user's password without returning password data. */
+export function updateCurrentPassword(currentPassword, newPassword, accessToken) {
+  return requestJson('/api/users/me/password', {
+    method: 'POST',
+    body: { current_password: currentPassword, new_password: newPassword },
+    token: accessToken,
+  });
+}
+
+/** Permanently delete the authenticated user's account after password confirmation. */
+export function deleteCurrentUser(currentPassword, accessToken) {
+  return requestJson('/api/users/me', {
+    method: 'DELETE',
+    body: { current_password: currentPassword },
+    token: accessToken,
+  });
+}

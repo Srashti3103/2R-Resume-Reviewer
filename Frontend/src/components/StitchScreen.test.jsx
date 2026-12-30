@@ -11,6 +11,7 @@ import job from '../exports/job_description_input.html?raw';
 import history from '../exports/analysis_history.html?raw';
 import settings from '../exports/settings.html?raw';
 import results from '../exports/analysis_results_dashboard.html?raw';
+import dashboard from '../exports/main_dashboard.html?raw';
 
 function renderRoute(source, screenName, extraRoutes = null) {
   return render(
@@ -26,6 +27,32 @@ function renderRoute(source, screenName, extraRoutes = null) {
 }
 
 describe('Stitch screen interactions', () => {
+  it('renders the authenticated sidebar name and initials from the profile', () => {
+    render(
+      <MemoryRouter>
+        <StitchScreen source={dashboard} screen="dashboard" profile={{ display_name: 'Srashti Patel' }} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('img', { name: 'Srashti Patel' }).textContent).toBe('SP');
+    expect(document.querySelector('aside')?.textContent).toContain('Srashti Patel');
+  });
+
+  it.each([
+    ['Srashti', 'SR'],
+    ['   ', 'SU'],
+  ])('creates safe initials for display name %j', (displayName, initials) => {
+    render(
+      <MemoryRouter>
+        <StitchScreen source={dashboard} screen="dashboard" profile={{ display_name: displayName }} />
+      </MemoryRouter>,
+    );
+
+    const expectedName = displayName.trim() || 'SmartHire user';
+    expect(screen.getByRole('img', { name: expectedName }).textContent).toBe(initials);
+    expect(document.querySelector('aside')?.textContent).toContain(expectedName);
+  });
+
   it('does not double-toggle the mobile menu under Strict Mode', async () => {
     const user = userEvent.setup();
     renderRoute(landing, 'landing');
@@ -98,7 +125,7 @@ describe('Stitch screen interactions', () => {
     expect((await screen.findByRole('status')).textContent).toContain('No email was sent');
   });
 
-  it('returns focus and closes the delete preview dialog with Escape', async () => {
+  it('clears the deletion password, returns focus, and closes the dialog with Escape', async () => {
     const user = userEvent.setup();
     renderRoute(settings, 'settings');
     const opener = screen.getByRole('button', { name: 'Delete Account' });
@@ -106,9 +133,13 @@ describe('Stitch screen interactions', () => {
     await user.click(opener);
     expect(opener.getAttribute('aria-expanded')).toBe('true');
     const dialog = screen.getByRole('dialog');
+    const passwordInput = document.getElementById('delete-account-password');
+    expect(passwordInput).toBeTruthy();
+    fireEvent.change(passwordInput, { target: { value: 'sensitive-password' } });
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
     await user.keyboard('{Escape}');
     expect(dialog.hasAttribute('hidden')).toBe(true);
+    expect(passwordInput.value).toBe('');
     expect(opener.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(opener);
   });
@@ -118,6 +149,47 @@ describe('Stitch screen interactions', () => {
     renderRoute(landing, 'landing', <Route path="/upload-resume" element={<h1>Upload route reached</h1>} />);
     await user.click(screen.getByRole('link', { name: /Start Free Resume Analysis/ }));
     expect(await screen.findByRole('heading', { name: 'Upload route reached' })).toBeTruthy();
+  });
+
+  it('routes Analysis History to history from the shared desktop sidebar', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <Routes>
+          <Route path="/dashboard" element={<StitchScreen source={dashboard} screen="dashboard" />} />
+          <Route path="/history" element={<h1>Saved analyses</h1>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const desktopLink = document.querySelector('nav[aria-label="Dashboard navigation"] a[href="/history"]');
+    expect(desktopLink?.textContent).toContain('Analysis History');
+    const desktopNav = document.querySelector('nav[aria-label="Dashboard navigation"]');
+    const mobileNav = document.querySelector('#mobile-drawer');
+    for (const nav of [desktopNav, mobileNav]) {
+      const labels = [...nav.querySelectorAll('a')].map((link) => link.textContent);
+      expect(labels.filter((label) => label.includes('Analysis History'))).toHaveLength(1);
+      expect(labels.some((label) => label.includes('Job Matches'))).toBe(false);
+      expect(labels.some((label) => label.includes('Job Description'))).toBe(false);
+    }
+    await user.click(desktopLink);
+    expect(await screen.findByRole('heading', { name: 'Saved analyses' })).toBeTruthy();
+  });
+
+  it('opens Analysis History from the mobile navigation drawer', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/resumes']}>
+        <Routes>
+          <Route path="/resumes" element={<StitchScreen source={dashboard} screen="dashboard" />} />
+          <Route path="/history" element={<h1>Saved analyses</h1>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(document.getElementById('sidebar-toggle'));
+    await user.click(document.querySelector('#mobile-drawer a[href="/history"]'));
+    expect(await screen.findByRole('heading', { name: 'Saved analyses' })).toBeTruthy();
   });
 
   it('removes nonfunctional report actions from the real analysis result screen', () => {

@@ -20,10 +20,15 @@ vi.mock('../api/jobDescriptions.js', () => ({
   getJobDescriptions: api.getJobDescriptions,
 }));
 vi.mock('../api/resumes.js', () => ({ getResumes: api.getResumes }));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ accessToken: 'memory-token' }) }));
+vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ accessToken: 'memory-token' }), useOptionalAuth: () => null }));
 
 const savedJob = { id: 11, title: 'Platform Engineer', company: 'Northwind', description: 'Build APIs.', created_at: '2026-01-01T00:00:00Z' };
 const savedResume = { id: 5, original_filename: 'resume.pdf', created_at: '2026-02-01T00:00:00Z' };
+const resumePage = (start, count = 20) => Array.from({ length: count }, (_, index) => ({
+  id: start + index,
+  original_filename: `resume-${start + index}.pdf`,
+  created_at: '2026-02-01T00:00:00Z',
+}));
 
 function renderPage() {
   function LocationProbe() {
@@ -65,6 +70,46 @@ describe('JobDescriptionPage', () => {
     expect(screen.getByRole('link', { name: 'Upload a resume' }).getAttribute('href')).toBe('/upload-resume');
   });
 
+  it('removes editable example skills and explains backend skill extraction', async () => {
+    renderPage();
+    await screen.findByText('No saved job descriptions yet.');
+
+    expect(screen.getByText(/Recognized skills are automatically extracted from the saved job description using SmartHire’s backend skill catalog/)).toBeTruthy();
+    expect(screen.queryByText('Auto-extracted & editable')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add Skill' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove Node.js' })).toBeNull();
+    expect(screen.queryByText('Node.js', { exact: true })).toBeNull();
+  });
+
+  it('updates the whitespace-separated word count while typing and clearing text', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('No saved job descriptions yet.');
+    const description = document.querySelector('#job-description');
+    const wordCount = document.querySelector('#job-description-word-count');
+
+    expect(wordCount.textContent).toBe('0 words');
+    await user.type(description, 'One  two\nthree');
+    expect(wordCount.textContent).toBe('3 words');
+    await user.clear(description);
+    expect(wordCount.textContent).toBe('0 words');
+    await user.type(description, 'Only');
+    expect(wordCount.textContent).toBe('1 word');
+    await user.click(screen.getByRole('button', { name: 'Clear Form' }));
+    expect(wordCount.textContent).toBe('0 words');
+  });
+
+  it('describes the current save, selection, and skill-match workflow accurately', async () => {
+    renderPage();
+    await screen.findByText('No saved job descriptions yet.');
+
+    expect(document.body.textContent).toContain('Save the job description, then select a saved resume and job to start a skill-match analysis.');
+    expect(document.body.textContent).toContain('Select a saved resume and job description, then start a skill-match analysis when you’re ready.');
+    expect(document.body.textContent).not.toContain('future analysis');
+    expect(document.body.textContent).not.toContain('future step');
+    expect(document.body.textContent).not.toContain('benchmark your resume against exact requirements');
+  });
+
   it('submits trimmed backend field names, refreshes the list, and keeps resume selection passive', async () => {
     const user = userEvent.setup();
     api.getJobDescriptions.mockResolvedValueOnce([]).mockResolvedValueOnce([{ ...savedJob, title: 'QA Engineer' }]);
@@ -95,6 +140,67 @@ describe('JobDescriptionPage', () => {
     await user.click(start);
     expect(screen.getByTestId('navigation-state').textContent).toBe(JSON.stringify({ resumeId: 5, jobDescriptionId: 11 }));
     expect(api.createJobDescription).not.toHaveBeenCalled();
+  });
+
+  it('paginates resume selection with correct offsets and preserves selection across pages', async () => {
+    const user = userEvent.setup();
+    api.getResumes
+      .mockResolvedValueOnce(resumePage(1))
+      .mockResolvedValueOnce(resumePage(21, 1))
+      .mockResolvedValueOnce(resumePage(1));
+    renderPage();
+    const selector = await screen.findByRole('combobox', { name: 'Select a resume' });
+    await user.selectOptions(selector, '5');
+    expect(selector.value).toBe('5');
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByRole('option', { name: /resume-21\.pdf/ });
+    expect(api.getResumes).toHaveBeenNthCalledWith(1, 'memory-token', 20, 0);
+    expect(api.getResumes).toHaveBeenNthCalledWith(2, 'memory-token', 20, 20);
+    expect(selector.value).toBe('5');
+    expect(screen.getByRole('option', { name: /resume-5\.pdf.*Selected from another page/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next' }).disabled).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Previous' }));
+    await screen.findByRole('option', { name: /resume-1\.pdf/ });
+    expect(api.getResumes).toHaveBeenNthCalledWith(3, 'memory-token', 20, 0);
+    expect(selector.value).toBe('5');
+  });
+
+  it('disables resume pagination while a page request is pending', async () => {
+    const user = userEvent.setup();
+    let finishPage;
+    api.getResumes
+      .mockResolvedValueOnce(resumePage(1))
+      .mockReturnValueOnce(new Promise((resolve) => { finishPage = resolve; }));
+    renderPage();
+    await screen.findByRole('combobox', { name: 'Select a resume' });
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('button', { name: 'Next' }).disabled).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(api.getResumes).toHaveBeenCalledTimes(2);
+    finishPage(resumePage(21, 1));
+    await screen.findByRole('option', { name: /resume-21\.pdf/ });
+  });
+
+  it('shows a resume-list loading, error, and retry state', async () => {
+    const user = userEvent.setup();
+    let finishRequest;
+    api.getResumes
+      .mockReturnValueOnce(new Promise((resolve) => { finishRequest = resolve; }))
+      .mockRejectedValueOnce(new ApiError(500, 'Resume service unavailable.'))
+      .mockResolvedValueOnce([savedResume]);
+    renderPage();
+    expect(screen.getAllByRole('status').some((status) => status.textContent.includes('Loading resumes'))).toBe(true);
+    finishRequest(resumePage(1));
+    await screen.findByRole('option', { name: /resume-1\.pdf/ });
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Resume service unavailable.');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('option', { name: /resume\.pdf/ })).toBeTruthy();
+    expect(api.getResumes).toHaveBeenCalledTimes(3);
+    expect(api.getResumes).toHaveBeenLastCalledWith('memory-token', 20, 20);
   });
 
   it('allows an optional company and validates required fields and maximum lengths', async () => {

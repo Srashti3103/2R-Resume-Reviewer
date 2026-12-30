@@ -13,7 +13,7 @@ vi.mock('../api/resumes.js', () => ({
   getResume: vi.fn(),
   deleteResume: vi.fn(),
 }));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
+vi.mock('../context/AuthContext.jsx', () => ({ useAuth: vi.fn(), useOptionalAuth: () => null }));
 
 const resume = {
   id: 27,

@@ -1,10 +1,11 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useOptionalAuth } from '../context/AuthContext.jsx';
 
 const destinations = {
   'MainDashboard.html': '/dashboard', 'ResumeUpload.html': '/upload-resume',
-  'MyResumes.html': '/resumes', 'AnalysisResultsDashboard.html': '/analysis/results',
+  'MyResumes.html': '/resumes', 'AnalysisResultsDashboard.html': '/history',
   'AnalysisHistory.html': '/history', 'Settings.html': '/settings',
   'LandingPage.html': '/', 'Authentication.html': '/login', 'JobDescriptionInput.html': '/job-description',
 };
@@ -23,6 +24,26 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[character]);
+}
+
+function profileIdentity(profile) {
+  const displayName = typeof profile?.display_name === 'string'
+    ? profile.display_name.trim()
+    : '';
+  const name = displayName || 'SmartHire user';
+  const words = name.split(/\s+/).filter(Boolean);
+  const initials = words.length > 1
+    ? `${words[0][0]}${words.at(-1)[0]}`
+    : (words[0]?.slice(0, 2) || 'SU');
+  return { name, initials: initials.toLocaleUpperCase() };
+}
+
+function updateDescriptionWordCount(mount) {
+  const description = mount.querySelector('#job-description');
+  const counter = mount.querySelector('#job-description-word-count');
+  if (!description || !counter) return;
+  const words = description.value.trim().split(/\s+/u).filter(Boolean).length;
+  counter.textContent = `${words} ${words === 1 ? 'word' : 'words'}`;
 }
 
 function formatResumeDate(value) {
@@ -146,6 +167,22 @@ function prepare(source, screen, profile, resumes = [], resumeList = {}, analyse
   let html = body?.[2] || '';
   let scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
     .map((match) => match[1]).filter((script) => script.trim() && !script.includes('tailwind.config'));
+  const identity = profileIdentity(profile);
+  const safeIdentityName = escapeHtml(identity.name);
+  const safeInitials = escapeHtml(identity.initials);
+  html = html.replace(
+    /<img\b(?=[^>]*src=["'][^"']*avatar-placeholder\.svg["'])[^>]*>/gi,
+    (avatar) => {
+      const classes = avatar.match(/class=["']([^"']*)["']/i)?.[1] || '';
+      if (!/\bw-9\s+h-9\b/.test(classes)) return avatar;
+      const avatarClasses = classes.replace(/\bobject-cover\b/g, '').trim();
+      return `<div role="img" aria-label="${safeIdentityName}" class="${avatarClasses} flex items-center justify-center bg-light-primary-soft font-label text-label-md text-light-on-primary-soft">${safeInitials}</div>`;
+    },
+  );
+  html = html.replace(
+    /(<p\b[^>]*class=["'][^"']*truncate[^"']*["'][^>]*>)Aarav Sharma(<\/p>)/gi,
+    `$1${safeIdentityName}$2`,
+  );
   if (screen === 'auth') {
     // The auth forms are handled by React below; keep the Stitch tab and password
     // visibility listeners, but remove the legacy mock login submit listener.
@@ -325,6 +362,25 @@ function prepare(source, screen, profile, resumes = [], resumeList = {}, analyse
     const file = href.split('/').pop().split('#')[0];
     return destinations[file] ? `href="${destinations[file]}"` : whole;
   });
+  const removeJobMatchesLink = (contents) => contents.replace(
+    /<a\b[^>]*>[\s\S]*?<\/a>/gi,
+    (anchor) => {
+      const label = anchor
+        .replace(/<span\b[^>]*material-symbols-outlined[^>]*>[\s\S]*?<\/span>/gi, '')
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return label === 'Job Matches' ? '' : anchor;
+    },
+  );
+  html = html.replace(
+    /(<nav\b(?=[^>]*aria-label=["']Dashboard navigation["'])[^>]*>)([\s\S]*?)(<\/nav>)/i,
+    (_match, opening, contents, closing) => `${opening}${removeJobMatchesLink(contents)}${closing}`,
+  );
+  html = html.replace(
+    /(<div\b(?=[^>]*id=["']mobile-drawer["'])[^>]*>)([\s\S]*?)(<\/div>)/i,
+    (_match, opening, contents, closing) => `${opening}${removeJobMatchesLink(contents)}${closing}`,
+  );
   if (screen === 'history') {
     html = html.replace(/(<input\b[^>]*id=["']history-search["'][^>]*>)/i, '<label class="sr-only" for="history-search">Search analysis history</label>$1');
   }
@@ -332,6 +388,15 @@ function prepare(source, screen, profile, resumes = [], resumeList = {}, analyse
     html = html.replace(/(<form\b[^>]*id=["']jd-form["'][^>]*>[\s\S]*?)(<\/form>)/i, '$1<div id="job-form-feedback-slot"></div>$2');
     html = html.replace(/(<input\b[^>]*id=["']job-title["'][^>]*)\s+value=["'][^"']*["']/i, '$1 maxlength="200"');
     html = html.replace(/(<input\b[^>]*id=["']company-name["'][^>]*)\s+value=["'][^"']*["']/i, '$1 maxlength="200"');
+    html = html.replace(/(<span\b[^>]*class=["'][^"']*font-mono[^"']*["'][^>]*>)142 words(<\/span>)/i, '$1<span id="job-description-word-count">0 words</span>$2');
+    html = html.replace(
+      /<!-- Required Skills Section -->[\s\S]*?(?=<!-- Form Actions -->)/i,
+      '<!-- Recognized skill guidance --><div class="rounded-md border border-light-outline-variant bg-light-surface-container-low p-4"><p class="font-body text-body-sm text-light-on-surface-variant">Recognized skills are automatically extracted from the saved job description using SmartHire’s backend skill catalog.</p></div>\n\n        ',
+    );
+    html = html.replace(
+      'Paste the job posting details below so SmartHire can benchmark your resume against exact requirements.',
+      'Save a job description, select a saved resume and job, then start a skill-match analysis.',
+    );
     html = html.replace(/(<textarea\b[^>]*id=["']job-description["'][^>]*>)[\s\S]*?(<\/textarea>)/i, '$1$2');
     html = html.replace(/(<form\b[^>]*id=["']jd-form["'][^>]*>[\s\S]*?<\/form>)/i, '$1<div id="job-management-slot" class="mt-8"></div>');
   }
@@ -371,11 +436,54 @@ function prepare(source, screen, profile, resumes = [], resumeList = {}, analyse
   scripts = scripts.map((code) => replaceText(code, replacements));
 
   if (screen === 'job') {
-    html = html.replace(/(<h1\b[^>]*>[\s\S]*?<\/h1>)/i, '$1<p class="font-body text-body-sm text-light-on-surface-variant mt-1">Save a job description and choose a resume for a future analysis.</p>');
+    html = html.replace(/(<h1\b[^>]*>[\s\S]*?<\/h1>)/i, '$1<p class="font-body text-body-sm text-light-on-surface-variant mt-1">Save the job description, then select a saved resume and job to start a skill-match analysis.</p>');
     html = html.replace(/(<button\b[^>]*type=["']submit["'][^>]*>[\s\S]*?<span[^>]*>)(Analyze Resume)(<\/span>)/i, '$1Save Job Description$3');
   }
   if (screen === 'settings') {
-    html = html.replace(/(<h1\b[^>]*>[\s\S]*?<\/h1>)/i, '$1<p class="font-body text-body-sm text-light-on-surface-variant mt-1">Profile values are examples; changes are not stored.</p>');
+    scripts = scripts.map((code) => code.replace(
+      /if \(confirmModal && modal\) confirmModal\.addEventListener\('click', \(\) => modal\.setAttribute\('hidden', ''\)\);/,
+      '',
+    ));
+    html = html.replace(/(<h1\b[^>]*>[\s\S]*?<\/h1>)/i, '$1<p class="font-body text-body-sm text-light-on-surface-variant mt-1">Update the display name on your SmartHire account.</p>');
+    html = html.replace(
+      'Update your academic details and career target for tailored AI feedback.',
+      'Your email is read-only. Only your display name can be updated here.',
+    );
+    html = html.replace(
+      /<button type="button" class="save-settings-btn ([^"]*)">([\s\S]*?)Save Profile([\s\S]*?)<\/button>/i,
+      '<button type="button" id="settings-profile-save" class="$1">$2Save Profile$3</button>',
+    );
+    html = html.replace(
+      /(<button type="button" id="settings-profile-save"[\s\S]*?<\/button>)/i,
+      '$1<div id="settings-profile-feedback" aria-live="polite"></div>',
+    );
+    html = html.replace(
+      /<button type="button" class="save-settings-btn ([^"]*)">([\s\S]*?)Update Password([\s\S]*?)<\/button>/i,
+      '<button type="button" id="settings-password-update" class="$1">$2Update Password$3</button>',
+    );
+    html = html.replace(
+      /(<button type="button" id="settings-password-update"[\s\S]*?<\/button>)/i,
+      '$1<div id="settings-password-feedback" aria-live="polite"></div>',
+    );
+    html = html.replace(
+      'Account deletion is not connected; no account data will be removed.',
+      'Permanently delete your account, uploaded resumes, and analysis history.',
+    );
+    html = html.replace(
+      'Account deletion is not connected in this frontend preview. No account or data will be deleted.',
+      'This permanently deletes your account and its associated data. Enter your current password, then confirm to continue. This action cannot be undone.',
+    );
+    html = html.replace('Close preview', 'Permanently Delete Account');
+    html = html.replace(
+      '<div class="flex items-center justify-end gap-3 pt-2">',
+      '<div class="flex flex-col gap-1.5"><label for="delete-account-password" class="font-label text-label-lg text-light-on-surface">Current Password</label><input id="delete-account-password" type="password" autocomplete="current-password" class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary"></div><div id="account-delete-feedback" aria-live="polite"></div><div class="flex items-center justify-end gap-3 pt-2">',
+    );
+    html = html.replace(
+      /<!-- 3\. Account & Privacy Preferences -->\s*<section\b[\s\S]*?<\/section>/i,
+      '<!-- 3. Resume Storage & Privacy --><section class="bg-light-surface-container-lowest rounded-md border border-light-outline-variant p-6 shadow-sm flex flex-col gap-4"><div><h2 class="font-headline text-title-lg text-light-on-surface">Resume Storage &amp; Privacy</h2><p class="font-body text-body-md text-light-on-surface-variant mt-0.5">How resume content is stored and associated with your account.</p></div><div class="divide-y divide-light-surface-container"><div class="py-3 flex flex-col gap-2"><p class="font-title text-title-sm text-light-on-surface">Resume files and extracted text</p><p class="font-body text-body-sm text-light-on-surface-variant">Uploaded PDF and DOCX files are stored in private backend storage. Extracted resume text is also stored in the database.</p><p class="font-body text-body-sm text-light-on-surface-variant">Resume and analysis records are associated with your authenticated account. Deleting your account removes its associated application records and initiates cleanup of stored resume files.</p></div></div></section>',
+    );
+    html = html.replace('Degree &amp; Graduation Year</label>', 'Degree &amp; Graduation Year (not saved)</label>');
+    html = html.replace('Target Role</label>', 'Target Role (not saved)</label>');
   }
 
   return { bodyClass, html, scripts };
@@ -403,22 +511,31 @@ export default function StitchScreen({
   onAnalysisPageChange,
   onAnalysisListRetry,
   onDashboardRetry,
+  onProfileUpdate,
+  onPasswordUpdate,
+  onAccountDelete,
+  authNotice,
   jobSubmitting = false,
   onJobSubmit,
   children,
 }) {
   const navigate = useNavigate();
+  const auth = useOptionalAuth();
+  const currentProfile = profile ?? auth?.user;
   const mountRef = useRef(null);
   const parsed = useMemo(
-    () => prepare(source, screen, profile, resumes, resumeList, analyses, analysisList, dashboardData),
-    [analysisList, analyses, dashboardData, profile, resumeList, resumes, source, screen],
+    () => prepare(source, screen, currentProfile, resumes, resumeList, analyses, analysisList, dashboardData),
+    [analysisList, analyses, currentProfile, dashboardData, resumeList, resumes, source, screen],
   );
   const [jobFeedback, setJobFeedback] = useState(null);
   const [authFeedback, setAuthFeedback] = useState(null);
   const [fileFeedback, setFileFeedback] = useState('');
   const [fileFeedbackKind, setFileFeedbackKind] = useState('info');
-  const [feedbackTargets, setFeedbackTargets] = useState({ job: null, file: null, auth: {}, upload: null, resumes: null });
+  const [feedbackTargets, setFeedbackTargets] = useState({ job: null, file: null, auth: {}, upload: null, resumes: null, profile: null, password: null, accountDelete: null });
   const [analysisContentTarget, setAnalysisContentTarget] = useState(null);
+  const [profileFeedback, setProfileFeedback] = useState(null);
+  const [passwordFeedback, setPasswordFeedback] = useState(null);
+  const [accountDeleteFeedback, setAccountDeleteFeedback] = useState(null);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -429,9 +546,36 @@ export default function StitchScreen({
     const fileSlot = mount.querySelector('#resume-file-feedback-slot');
     const uploadSlot = mount.querySelector('#resume-upload-feedback-slot');
     const resumesSlot = mount.querySelector('#resume-list-feedback-slot');
+    const profileSlot = mount.querySelector('#settings-profile-feedback');
+    const passwordSlot = mount.querySelector('#settings-password-feedback');
+    const accountDeleteSlot = mount.querySelector('#account-delete-feedback');
     const authSlots = Object.fromEntries(['login-form', 'signup-form'].map((id) => [id, mount.querySelector(`#${id}-react-feedback-slot`)]));
-    if (jobSlot || fileSlot || uploadSlot || resumesSlot || Object.values(authSlots).some(Boolean)) {
-      setFeedbackTargets({ job: jobSlot, file: fileSlot, auth: authSlots, upload: uploadSlot, resumes: resumesSlot });
+    if (jobSlot || fileSlot || uploadSlot || resumesSlot || profileSlot || passwordSlot || accountDeleteSlot || Object.values(authSlots).some(Boolean)) {
+      setFeedbackTargets({ job: jobSlot, file: fileSlot, auth: authSlots, upload: uploadSlot, resumes: resumesSlot, profile: profileSlot, password: passwordSlot, accountDelete: accountDeleteSlot });
+    }
+    if (screen === 'auth' && authNotice) {
+      setAuthFeedback({ form: 'login-form', kind: 'success', text: authNotice });
+    }
+    if (screen === 'settings') {
+      const nameInput = mount.querySelector('#profile-name');
+      const emailInput = mount.querySelector('#profile-email');
+      const degreeInput = mount.querySelector('#profile-degree');
+      const roleInput = mount.querySelector('#profile-role');
+      if (nameInput) nameInput.value = currentProfile?.display_name ?? '';
+      mount.querySelector('#current-password')?.setAttribute('autocomplete', 'current-password');
+      mount.querySelector('#new-password')?.setAttribute('autocomplete', 'new-password');
+      if (emailInput) {
+        emailInput.value = currentProfile?.email ?? '';
+        emailInput.readOnly = true;
+        emailInput.setAttribute('aria-readonly', 'true');
+      }
+      for (const field of [degreeInput, roleInput]) {
+        if (field) {
+          field.value = '';
+          field.placeholder = 'Not stored in your profile';
+          field.disabled = true;
+        }
+      }
     }
     const uploadButton = mount.querySelector('#submit-resume-upload');
     if (uploadButton) {
@@ -441,6 +585,7 @@ export default function StitchScreen({
       if (label) label.textContent = isResumeUploading ? 'Uploading…' : 'Upload & Continue';
     }
     if (screen === 'job') {
+      updateDescriptionWordCount(mount);
       const submitButton = mount.querySelector('#jd-form button[type="submit"]');
       if (submitButton) {
         submitButton.disabled = jobSubmitting;
@@ -467,7 +612,149 @@ export default function StitchScreen({
 
     const onClick = (event) => {
       if (event.defaultPrevented) return;
+      const profileSaveButton = event.target.closest?.('#settings-profile-save');
+      if (profileSaveButton) {
+        event.preventDefault();
+        const nameInput = mount.querySelector('#profile-name');
+        const displayName = nameInput?.value.trim() ?? '';
+        const invalid = !displayName || [...displayName].length > 160;
+        nameInput?.setAttribute('aria-invalid', String(invalid));
+        if (invalid) {
+          setProfileFeedback({
+            kind: 'error',
+            text: displayName ? 'Your display name must be 160 characters or fewer.' : 'Enter a display name before saving.',
+          });
+          nameInput?.focus();
+          return;
+        }
+        if (profileSaveButton.disabled || !onProfileUpdate) return;
+
+        setProfileFeedback(null);
+        profileSaveButton.disabled = true;
+        profileSaveButton.setAttribute('aria-busy', 'true');
+        const label = profileSaveButton.querySelector('[data-design-text-token="label-lg"]');
+        const originalLabel = label?.textContent ?? profileSaveButton.textContent;
+        if (label) label.textContent = 'Saving…';
+        else profileSaveButton.textContent = 'Saving…';
+        Promise.resolve(onProfileUpdate(displayName))
+          .then(() => setProfileFeedback({ kind: 'success', text: 'Profile updated.' }))
+          .catch((error) => setProfileFeedback({
+            kind: 'error',
+            text: error?.message || 'Unable to update your profile. Please try again.',
+          }))
+          .finally(() => {
+            if (!profileSaveButton.isConnected) return;
+            profileSaveButton.disabled = false;
+            profileSaveButton.removeAttribute('aria-busy');
+            if (label) label.textContent = originalLabel;
+            else profileSaveButton.textContent = originalLabel;
+          });
+        return;
+      }
+      const passwordUpdateButton = event.target.closest?.('#settings-password-update');
+      if (passwordUpdateButton) {
+        event.preventDefault();
+        if (passwordUpdateButton.disabled || !onPasswordUpdate) return;
+        const currentInput = mount.querySelector('#current-password');
+        const newInput = mount.querySelector('#new-password');
+        const currentPassword = currentInput?.value ?? '';
+        const newPassword = newInput?.value ?? '';
+        let message = '';
+        if (!currentPassword || !newPassword) {
+          message = 'Enter both your current and new passwords.';
+        } else {
+          const characterCount = [...newPassword].length;
+          if (characterCount < 8 || characterCount > 128) {
+            message = 'Your new password must be between 8 and 128 characters.';
+          } else if (newPassword === currentPassword) {
+            message = 'Your new password must differ from your current password.';
+          }
+        }
+        currentInput?.setAttribute('aria-invalid', String(!currentPassword));
+        newInput?.setAttribute('aria-invalid', String(!newPassword || Boolean(message && currentPassword)));
+        if (message) {
+          setPasswordFeedback({ kind: 'error', text: message });
+          (currentPassword ? newInput : currentInput)?.focus();
+          return;
+        }
+
+        setPasswordFeedback(null);
+        passwordUpdateButton.disabled = true;
+        passwordUpdateButton.setAttribute('aria-busy', 'true');
+        const label = passwordUpdateButton.querySelector('[data-design-text-token="label-lg"]');
+        const originalLabel = label?.textContent ?? passwordUpdateButton.textContent;
+        if (label) label.textContent = 'Updating…';
+        else passwordUpdateButton.textContent = 'Updating…';
+        Promise.resolve(onPasswordUpdate(currentPassword, newPassword))
+          .then(() => {
+            if (currentInput) currentInput.value = '';
+            if (newInput) newInput.value = '';
+          })
+          .catch((error) => {
+            const text = error?.status === 400
+              ? 'Current password is incorrect.'
+              : error?.status === 422
+                ? 'The new password was rejected. Check that it is 8 to 128 characters and differs from your current password.'
+                : error?.message || 'Unable to update your password. Please try again.';
+            setPasswordFeedback({ kind: 'error', text });
+          })
+          .finally(() => {
+            if (!passwordUpdateButton.isConnected) return;
+            passwordUpdateButton.disabled = false;
+            passwordUpdateButton.removeAttribute('aria-busy');
+            if (label) label.textContent = originalLabel;
+            else passwordUpdateButton.textContent = originalLabel;
+          });
+        return;
+      }
       const uploadButtonTarget = event.target.closest?.('#submit-resume-upload');
+      const accountDeleteButton = event.target.closest?.('#confirm-delete-modal');
+      if (accountDeleteButton) {
+        event.preventDefault();
+        if (accountDeleteButton.disabled || !onAccountDelete) return;
+        const passwordInput = mount.querySelector('#delete-account-password');
+        const currentPassword = passwordInput?.value ?? '';
+        if (!currentPassword) {
+          passwordInput?.setAttribute('aria-invalid', 'true');
+          setAccountDeleteFeedback({ kind: 'error', text: 'Enter your current password to continue.' });
+          passwordInput?.focus();
+          return;
+        }
+
+        passwordInput?.removeAttribute('aria-invalid');
+        setAccountDeleteFeedback(null);
+        accountDeleteButton.disabled = true;
+        accountDeleteButton.setAttribute('aria-busy', 'true');
+        const label = accountDeleteButton.querySelector('[data-design-text-token="label-lg"]');
+        const originalLabel = label?.textContent ?? accountDeleteButton.textContent;
+        if (label) label.textContent = 'Deleting…';
+        else accountDeleteButton.textContent = 'Deleting…';
+        Promise.resolve(onAccountDelete(currentPassword))
+          .then(() => {
+            if (passwordInput) passwordInput.value = '';
+          })
+          .catch((error) => {
+            if (error?.status === 400 && passwordInput) passwordInput.value = '';
+            const text = error?.status === 400
+              ? 'Current password is incorrect.'
+              : error?.status === 422
+                ? 'The deletion request was rejected. Check your password and try again.'
+                : error?.status === 401
+                  ? 'Your session expired. Sign in again.'
+                  : error?.status === 0 || error?.status >= 500
+                    ? 'We could not confirm whether account deletion finished. Your account may already be deleted; you can retry to check.'
+                    : error?.message || 'We could not confirm whether account deletion finished. Please try again.';
+            setAccountDeleteFeedback({ kind: 'error', text });
+          })
+          .finally(() => {
+            if (!accountDeleteButton.isConnected) return;
+            accountDeleteButton.disabled = false;
+            accountDeleteButton.removeAttribute('aria-busy');
+            if (label) label.textContent = originalLabel;
+            else accountDeleteButton.textContent = originalLabel;
+          });
+        return;
+      }
       if (uploadButtonTarget) {
         event.preventDefault();
         if (!isResumeUploading) onResumeUpload?.();
@@ -523,15 +810,26 @@ export default function StitchScreen({
           menuToggle.setAttribute('aria-label', `${expanded ? 'Close' : 'Open'} navigation menu`);
         }
       }
-      if (event.target.closest?.('#clear-form-btn')) setJobFeedback(null);
+      if (event.target.closest?.('#clear-form-btn')) {
+        setJobFeedback(null);
+        updateDescriptionWordCount(mount);
+      }
       if (event.target.closest?.('#open-delete-modal')) {
         deleteTrigger?.setAttribute('aria-expanded', 'true');
+        const passwordInput = mount.querySelector('#delete-account-password');
+        if (passwordInput) passwordInput.value = '';
+        setAccountDeleteFeedback(null);
         focusFrame = requestAnimationFrame(() => {
-          mount.querySelector('#delete-modal:not([hidden]) button')?.focus();
+          mount.querySelector('#delete-modal:not([hidden]) input, #delete-modal:not([hidden]) button')?.focus();
           focusFrame = undefined;
         });
       }
-      if (event.target.closest?.('#cancel-delete-modal, #confirm-delete-modal')) {
+      if (event.target.closest?.('#cancel-delete-modal')) {
+        const passwordInput = mount.querySelector('#delete-account-password');
+        if (passwordInput) passwordInput.value = '';
+        passwordInput?.removeAttribute('aria-invalid');
+        setAccountDeleteFeedback(null);
+        mount.querySelector('#delete-modal')?.setAttribute('hidden', '');
         deleteTrigger?.setAttribute('aria-expanded', 'false');
         deleteTrigger?.focus();
       }
@@ -624,6 +922,7 @@ export default function StitchScreen({
     };
 
     const onInput = (event) => {
+      if (event.target.id === 'job-description') updateDescriptionWordCount(mount);
       if (['job-title', 'company-name', 'job-description'].includes(event.target.id)) {
         event.target.removeAttribute('aria-invalid');
         event.target.removeAttribute('aria-describedby');
@@ -633,6 +932,14 @@ export default function StitchScreen({
       if (authForm && event.target.matches('input')) {
         event.target.removeAttribute('aria-invalid');
         setAuthFeedback(null);
+      }
+      if (event.target.id === 'profile-name') {
+        event.target.removeAttribute('aria-invalid');
+        setProfileFeedback(null);
+      }
+      if (event.target.id === 'delete-account-password') {
+        event.target.removeAttribute('aria-invalid');
+        setAccountDeleteFeedback(null);
       }
     };
 
@@ -664,6 +971,10 @@ export default function StitchScreen({
       if (dialog && event.key === 'Escape') {
         event.preventDefault();
         dialog.setAttribute('hidden', '');
+        const passwordInput = dialog.querySelector('#delete-account-password');
+        if (passwordInput) passwordInput.value = '';
+        passwordInput?.removeAttribute('aria-invalid');
+        setAccountDeleteFeedback(null);
         deleteTrigger?.setAttribute('aria-expanded', 'false');
         deleteTrigger?.focus();
         return;
@@ -726,21 +1037,29 @@ export default function StitchScreen({
     onAnalysisPageChange,
     onAnalysisListRetry,
     onDashboardRetry,
+    onProfileUpdate,
+    onPasswordUpdate,
+    onAccountDelete,
+    authNotice,
     onResumeUpload,
     onResumeView,
     onJobSubmit,
     parsed,
     screen,
+    currentProfile,
   ]);
 
   return <>
     <div className={parsed.bodyClass} ref={mountRef} dangerouslySetInnerHTML={{ __html: parsed.html }} />
     {feedbackTargets.job && createPortal(<>{jobSubmitting && <p className="mt-3 font-body text-body-sm text-light-on-surface-variant" role="status">Saving job description…</p>}{jobFeedback && <p className={`mt-3 font-body text-body-sm ${jobFeedback.kind === 'error' ? 'text-light-error' : 'text-light-on-surface-variant'}`} role={jobFeedback.kind === 'error' ? 'alert' : 'status'}>{jobFeedback.text}</p>}</>, feedbackTargets.job)}
     {feedbackTargets.file && createPortal(fileFeedback && <p className={`mt-2 font-body text-body-sm ${fileFeedbackKind === 'error' ? 'text-light-error' : 'text-light-on-surface-variant'}`} role={fileFeedbackKind === 'error' ? 'alert' : 'status'}>{fileFeedback}</p>, feedbackTargets.file)}
-    {feedbackTargets.upload && uploadFeedback && createPortal(<p className={`font-body text-body-sm ${uploadFeedback.kind === 'error' ? 'text-light-error' : 'text-light-on-surface-variant'}`} role={uploadFeedback.kind === 'error' ? 'alert' : 'status'}>{uploadFeedback.text}{uploadFeedback.kind === 'success' && <> <a className="font-label text-light-primary underline" href="/resumes">View My Resumes</a></>}</p>, feedbackTargets.upload)}
+    {feedbackTargets.upload && uploadFeedback && createPortal(<p className={`font-body text-body-sm ${uploadFeedback.kind === 'error' ? 'text-light-error' : 'text-light-on-surface-variant'}`} role={uploadFeedback.kind === 'error' ? 'alert' : 'status'}>{uploadFeedback.text}{uploadFeedback.kind === 'success' && <> <a className="font-label text-light-primary underline" href="/resumes">View My Resumes</a> <a className="ml-3 inline-flex rounded bg-light-primary px-3 py-1.5 font-label text-label-md text-light-on-primary" href="/job-description">Continue to Job Matching</a></>}</p>, feedbackTargets.upload)}
     {feedbackTargets.resumes && resumeList.loading && createPortal(<p className="font-body text-body-sm text-light-on-surface-variant" role="status">Loading your resumes…</p>, feedbackTargets.resumes)}
     {feedbackTargets.resumes && resumeList.error && createPortal(<div className="flex flex-wrap items-center gap-3" role="alert"><p className="font-body text-body-sm text-light-error">{resumeList.error}</p><button type="button" data-resume-list-retry className="font-label text-label-md text-light-primary underline">Try again</button></div>, feedbackTargets.resumes)}
     {authFeedback && feedbackTargets.auth[authFeedback.form] && createPortal(<p className={`mt-3 font-body text-body-sm ${authFeedback.kind === 'error' ? 'text-light-error' : 'text-light-on-surface-variant'}`} role={authFeedback.kind === 'error' ? 'alert' : 'status'}>{authFeedback.text}</p>, feedbackTargets.auth[authFeedback.form])}
+    {profileFeedback && feedbackTargets.profile && createPortal(<p className={`mt-2 font-body text-body-sm ${profileFeedback.kind === 'error' ? 'text-light-error' : 'text-light-on-surface-variant'}`} role={profileFeedback.kind === 'error' ? 'alert' : 'status'}>{profileFeedback.text}</p>, feedbackTargets.profile)}
+    {passwordFeedback && feedbackTargets.password && createPortal(<p className={`mt-2 font-body text-body-sm ${passwordFeedback.kind === 'error' ? 'text-light-error' : 'text-light-on-surface-variant'}`} role={passwordFeedback.kind === 'error' ? 'alert' : 'status'}>{passwordFeedback.text}</p>, feedbackTargets.password)}
+    {accountDeleteFeedback && feedbackTargets.accountDelete && createPortal(<p className={`mt-2 font-body text-body-sm ${accountDeleteFeedback.kind === 'error' ? 'text-light-error' : 'text-light-on-surface-variant'}`} role={accountDeleteFeedback.kind === 'error' ? 'alert' : 'status'}>{accountDeleteFeedback.text}</p>, feedbackTargets.accountDelete)}
     {children && analysisContentTarget && createPortal(children, analysisContentTarget)}
     {children && !analysisContentTarget && screen !== 'loading' && screen !== 'results' && children}
   </>;

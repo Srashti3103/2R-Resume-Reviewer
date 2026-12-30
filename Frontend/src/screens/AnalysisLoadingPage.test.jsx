@@ -8,7 +8,7 @@ import { ApiError } from '../api/client.js';
 
 const createAnalysis = vi.hoisted(() => vi.fn());
 vi.mock('../api/analyses.js', () => ({ createAnalysis }));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ accessToken: 'analysis-token' }) }));
+vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ accessToken: 'analysis-token' }), useOptionalAuth: () => null }));
 
 function ResultProbe() {
   const { analysisId } = useParams();

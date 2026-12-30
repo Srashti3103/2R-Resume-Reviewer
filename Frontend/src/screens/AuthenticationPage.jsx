@@ -25,5 +25,16 @@ export default function AuthenticationPage() {
     return { kind: 'success', message: 'Your account was created. You can now sign in.' };
   }, [location.state, login, navigate, register]);
 
-  return <StitchScreen source={markup} screen="auth" onAuthSubmit={handleAuthSubmit} />;
+  const authNotice = location.state?.accountDeleted
+    ? 'Your account and associated data were deleted.'
+    : location.state?.passwordUpdated
+      ? 'Password updated. Sign in again with your new password.'
+      : null;
+
+  return <StitchScreen
+    source={markup}
+    screen="auth"
+    onAuthSubmit={handleAuthSubmit}
+    authNotice={authNotice}
+  />;
 }

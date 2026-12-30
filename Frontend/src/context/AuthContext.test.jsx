@@ -5,9 +5,12 @@ import { AuthProvider, useAuth } from './AuthContext.jsx';
 import { ApiError } from '../api/client.js';
 
 const authApi = vi.hoisted(() => ({
+  deleteCurrentUser: vi.fn(),
   fetchCurrentUser: vi.fn(),
   loginUser: vi.fn(),
   registerUser: vi.fn(),
+  updateCurrentPassword: vi.fn(),
+  updateCurrentUser: vi.fn(),
 }));
 
 vi.mock('../api/auth.js', () => authApi);
@@ -36,7 +39,11 @@ function AuthProbe() {
         Register
       </button>
       <button onClick={() => auth.loadCurrentUser().catch(() => {})}>Reload profile</button>
+      <button onClick={() => auth.updateProfile('Updated Person').catch(() => {})}>Update profile</button>
+      <button onClick={() => auth.changePassword('Current password 123', 'New password 123').catch(() => {})}>Change password</button>
+      <button onClick={() => auth.deleteAccount('Current password 123').catch(() => {})}>Delete account</button>
       <button onClick={auth.logout}>Logout</button>
+      <span data-testid="display-name">{auth.user?.display_name ?? 'none'}</span>
     </>
   );
 }
@@ -122,6 +129,154 @@ describe('AuthContext', () => {
     await waitFor(() => expect(authApi.fetchCurrentUser).toHaveBeenCalledTimes(2));
     expect(screen.getByTestId('authenticated').textContent).toBe('true');
     expect(document.body.textContent).not.toContain('must-not-enter-context-user');
+  });
+
+  it('updates the context user after a successful profile update and preserves the token', async () => {
+    authApi.loginUser.mockResolvedValue({ access_token: testToken });
+    authApi.fetchCurrentUser.mockResolvedValue(testProfile);
+    authApi.updateCurrentUser.mockResolvedValue({
+      ...testProfile,
+      display_name: 'Updated Person',
+    });
+    renderAuth();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+    await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('true'));
+    fireEvent.click(screen.getByRole('button', { name: 'Update profile' }));
+
+    await waitFor(() => expect(screen.getByTestId('display-name').textContent).toBe('Updated Person'));
+    expect(authApi.updateCurrentUser).toHaveBeenCalledWith('Updated Person', testToken);
+    expect(screen.getByTestId('token-in-memory').textContent).toBe('true');
+    expect(screen.getByTestId('authenticated').textContent).toBe('true');
+  });
+
+  it('clears the session when a profile update returns 401', async () => {
+    authApi.loginUser.mockResolvedValue({ access_token: testToken });
+    authApi.fetchCurrentUser.mockResolvedValue(testProfile);
+    authApi.updateCurrentUser.mockRejectedValue(new ApiError(401, 'Authentication failed.'));
+    renderAuth();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+    await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('true'));
+    fireEvent.click(screen.getByRole('button', { name: 'Update profile' }));
+
+    await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('false'));
+    expect(screen.getByTestId('token-in-memory').textContent).toBe('false');
+    expect(screen.getByTestId('display-name').textContent).toBe('none');
+  });
+
+  it('sends password changes with the in-memory token and clears the current session after success', async () => {
+    authApi.loginUser.mockResolvedValue({ access_token: testToken });
+    authApi.fetchCurrentUser.mockResolvedValue(testProfile);
+    authApi.updateCurrentPassword.mockResolvedValue(undefined);
+    renderAuth();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+    await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('true'));
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+
+    await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('false'));
+    expect(authApi.updateCurrentPassword).toHaveBeenCalledWith(
+      'Current password 123', 'New password 123', testToken,
+    );
+    expect(screen.getByTestId('token-in-memory').textContent).toBe('false');
+    expect(screen.getByTestId('user').textContent).toBe('none');
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('preserves the session after an incorrect current password', async () => {
+    authApi.loginUser.mockResolvedValue({ access_token: testToken });
+    authApi.fetchCurrentUser.mockResolvedValue(testProfile);
+    authApi.updateCurrentPassword.mockRejectedValue(new ApiError(400, 'Request could not be completed.'));
+    renderAuth();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+    await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('true'));
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    await waitFor(() => expect(authApi.updateCurrentPassword).toHaveBeenCalledTimes(1));
+
+    expect(screen.getByTestId('authenticated').textContent).toBe('true');
+    expect(screen.getByTestId('token-in-memory').textContent).toBe('true');
+  });
+
+  it('preserves the session after a network error', async () => {
+    authApi.loginUser.mockResolvedValue({ access_token: testToken });
+    authApi.fetchCurrentUser.mockResolvedValue(testProfile);
+    authApi.updateCurrentPassword.mockRejectedValue(new ApiError(0, 'Could not connect to SmartHire. Please try again.'));
+    renderAuth();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+    await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('true'));
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    await waitFor(() => expect(authApi.updateCurrentPassword).toHaveBeenCalledTimes(1));
+
+    expect(screen.getByTestId('authenticated').textContent).toBe('true');
+    expect(screen.getByTestId('token-in-memory').textContent).toBe('true');
+  });
+
+  it('clears the session when a password update receives 401', async () => {
+    authApi.loginUser.mockResolvedValue({ access_token: testToken });
+    authApi.fetchCurrentUser.mockResolvedValue(testProfile);
+    authApi.updateCurrentPassword.mockRejectedValue(new ApiError(401, 'Authentication failed.'));
+    renderAuth();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+    await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('true'));
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+
+    await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('false'));
+    expect(screen.getByTestId('token-in-memory').textContent).toBe('false');
+  });
+
+  it('deletes the account with the in-memory token and clears the session after success', async () => {
+    authApi.loginUser.mockResolvedValue({ access_token: testToken });
+    authApi.fetchCurrentUser.mockResolvedValue(testProfile);
+    authApi.deleteCurrentUser.mockResolvedValue(undefined);
+    renderAuth();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+    await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('true'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
+
+    await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('false'));
+    expect(authApi.deleteCurrentUser).toHaveBeenCalledWith('Current password 123', testToken);
+    expect(screen.getByTestId('token-in-memory').textContent).toBe('false');
+    expect(screen.getByTestId('user').textContent).toBe('none');
+  });
+
+  it.each([
+    [400, 'incorrect password'],
+    [422, 'validation error'],
+    [0, 'network error'],
+    [500, 'server error'],
+  ])('preserves the session after recoverable account deletion %s (%s)', async (status) => {
+    authApi.loginUser.mockResolvedValue({ access_token: testToken });
+    authApi.fetchCurrentUser.mockResolvedValue(testProfile);
+    authApi.deleteCurrentUser.mockRejectedValue(new ApiError(status, 'Safe error message.'));
+    renderAuth();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+    await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('true'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
+    await waitFor(() => expect(authApi.deleteCurrentUser).toHaveBeenCalledTimes(1));
+
+    expect(screen.getByTestId('authenticated').textContent).toBe('true');
+    expect(screen.getByTestId('token-in-memory').textContent).toBe('true');
+  });
+
+  it('clears the session when account deletion receives 401', async () => {
+    authApi.loginUser.mockResolvedValue({ access_token: testToken });
+    authApi.fetchCurrentUser.mockResolvedValue(testProfile);
+    authApi.deleteCurrentUser.mockRejectedValue(new ApiError(401, 'Authentication failed.'));
+    renderAuth();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+    await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('true'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
+
+    await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('false'));
+    expect(screen.getByTestId('token-in-memory').textContent).toBe('false');
   });
 
   it('logout clears the in-memory token and user', async () => {

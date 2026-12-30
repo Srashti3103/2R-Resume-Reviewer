@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ApiError } from '../api/client.js';
 import { uploadResume } from '../api/resumes.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import ResumeUploadPage from './ResumeUploadPage.jsx';
+import { createAnalysis } from '../api/analyses.js';
 
 vi.mock('../api/resumes.js', () => ({
   uploadResume: vi.fn(),
@@ -13,11 +14,19 @@ vi.mock('../api/resumes.js', () => ({
   getResume: vi.fn(),
   deleteResume: vi.fn(),
 }));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: vi.fn() }));
+vi.mock('../context/AuthContext.jsx', () => ({ useAuth: vi.fn(), useOptionalAuth: () => null }));
+vi.mock('../api/analyses.js', () => ({ createAnalysis: vi.fn() }));
 
 function renderPage() {
   useAuth.mockReturnValue({ accessToken: 'resume-test-token' });
-  return render(<MemoryRouter><ResumeUploadPage /></MemoryRouter>);
+  return render(
+    <MemoryRouter initialEntries={['/upload-resume']}>
+      <Routes>
+        <Route path="/upload-resume" element={<ResumeUploadPage />} />
+        <Route path="/job-description" element={<h1>Job matching destination</h1>} />
+      </Routes>
+    </MemoryRouter>,
+  );
 }
 
 function selectFile(file) {
@@ -43,7 +52,22 @@ describe('ResumeUploadPage', () => {
 
     expect((await screen.findByText(`${filename} was uploaded successfully.`)).textContent).toContain('uploaded successfully');
     expect(screen.getByRole('link', { name: 'View My Resumes' }).getAttribute('href')).toBe('/resumes');
+    expect(screen.getByRole('link', { name: 'Continue to Job Matching' }).getAttribute('href')).toBe('/job-description');
     expect(uploadResume).toHaveBeenCalledWith(expect.any(File), 'resume-test-token');
+  });
+
+  it('navigates to job matching after upload without creating an analysis', async () => {
+    const user = userEvent.setup();
+    uploadResume.mockResolvedValue({ filename: 'resume.pdf' });
+    renderPage();
+    selectFile(new File(['resume bytes'], 'resume.pdf', { type: 'application/pdf' }));
+    await user.click(screen.getByRole('button', { name: /Upload & Continue/ }));
+    await screen.findByRole('link', { name: 'Continue to Job Matching' });
+
+    await user.click(screen.getByRole('link', { name: 'Continue to Job Matching' }));
+    expect(await screen.findByRole('heading', { name: 'Job matching destination' })).toBeTruthy();
+    expect(uploadResume).toHaveBeenCalledTimes(1);
+    expect(createAnalysis).not.toHaveBeenCalled();
   });
 
   it('rejects an unsupported file type before making an API request', async () => {
