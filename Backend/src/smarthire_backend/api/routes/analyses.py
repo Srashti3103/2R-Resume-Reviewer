@@ -2,10 +2,11 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from sqlalchemy.orm import Session
 
 from smarthire_backend.api.dependencies.auth import get_current_user
+from smarthire_backend.api.dependencies.rate_limit import enforce_rate_limit
 from smarthire_backend.db.session import get_db
 from smarthire_backend.schemas.analyses import (
     AnalysisCreate,
@@ -110,8 +111,17 @@ def create_analysis(
     values: AnalysisCreate,
     session: DatabaseSession,
     current_user: CurrentUser,
+    request: Request,
 ) -> AnalysisResponse:
     """Append a deterministic skill match for two owned resources."""
+    settings = request.app.state.settings
+    enforce_rate_limit(
+        request,
+        scope="analysis-create-user",
+        identifier=str(current_user.id),
+        limit=settings.rate_limit_analysis_create_requests,
+        window_seconds=settings.rate_limit_analysis_create_window_seconds,
+    )
     try:
         result = create_resume_job_analysis(
             session,

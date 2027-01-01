@@ -8,10 +8,13 @@ from pwdlib import PasswordHash
 from pwdlib.exceptions import HashVerificationError, UnknownHashError
 from pwdlib.hashers.argon2 import Argon2Hasher
 
-from smarthire_backend.core.config import Settings, get_settings
+from smarthire_backend.core.config import (
+    JWT_SECRET_MINIMUM_BYTES,
+    Settings,
+    get_settings,
+)
 
 JWT_ALGORITHM = "HS256"
-_MINIMUM_JWT_SECRET_BYTES = 32
 _password_hash = PasswordHash((Argon2Hasher(),))
 
 
@@ -52,7 +55,7 @@ def _signing_settings(settings: Settings | None = None) -> tuple[str, int]:
         )
 
     secret = configured_secret.get_secret_value()
-    if len(secret.encode("utf-8")) < _MINIMUM_JWT_SECRET_BYTES:
+    if len(secret.encode("utf-8")) < JWT_SECRET_MINIMUM_BYTES:
         raise AuthenticationConfigurationError(
             "SMARTHIRE_JWT_SECRET_KEY must contain at least 32 UTF-8 bytes"
         )

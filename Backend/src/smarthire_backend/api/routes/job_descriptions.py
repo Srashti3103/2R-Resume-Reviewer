@@ -2,10 +2,11 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from smarthire_backend.api.dependencies.auth import get_current_user
+from smarthire_backend.api.dependencies.rate_limit import enforce_rate_limit
 from smarthire_backend.db.session import get_db
 from smarthire_backend.models.entities import User
 from smarthire_backend.schemas.job_descriptions import (
@@ -39,8 +40,17 @@ def create_job_description_endpoint(
     values: JobDescriptionCreate,
     session: DatabaseSession,
     current_user: CurrentUser,
+    request: Request,
 ) -> JobDescriptionResponse:
     """Create a job description for the authenticated user."""
+    settings = request.app.state.settings
+    enforce_rate_limit(
+        request,
+        scope="job-description-create-user",
+        identifier=str(current_user.id),
+        limit=settings.rate_limit_job_description_create_requests,
+        window_seconds=settings.rate_limit_job_description_create_window_seconds,
+    )
     try:
         record = create_job_description(session, user_id=current_user.id, values=values)
     except JobDescriptionPersistenceError:

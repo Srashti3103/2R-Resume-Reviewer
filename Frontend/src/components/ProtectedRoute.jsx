@@ -3,11 +3,11 @@ import { useAuth } from '../context/AuthContext.jsx';
 
 /** Require an in-memory authenticated session before rendering a protected screen. */
 export default function ProtectedRoute({ children }) {
-  const { isAuthenticated, isLoading, logout } = useAuth();
+  const { isAuthenticated, isSessionInitializing, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
-  if (isLoading) {
+  if (isSessionInitializing) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-light-surface font-body text-body-md text-light-on-surface-variant" role="status">
         Checking your session…

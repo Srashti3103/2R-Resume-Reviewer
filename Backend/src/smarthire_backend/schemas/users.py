@@ -17,7 +17,10 @@ class PasswordUpdateRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    current_password: SecretStr = Field(description="The account's current password")
+    current_password: SecretStr = Field(
+        max_length=128,
+        description="The account's current password (up to 128 characters)",
+    )
     new_password: SecretStr = Field(
         description="The replacement password (8 to 128 characters)",
         json_schema_extra={"minLength": 8, "maxLength": 128},
@@ -29,7 +32,10 @@ class AccountDeletionRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    current_password: SecretStr = Field(description="The account's current password")
+    current_password: SecretStr = Field(
+        max_length=128,
+        description="The account's current password (up to 128 characters)",
+    )
 
 
 class UserProfileUpdateRequest(BaseModel):

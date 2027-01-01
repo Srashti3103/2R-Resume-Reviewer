@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { AuthProvider, useAuth } from './AuthContext.jsx';
-import { ApiError } from '../api/client.js';
+import { ApiError, requestJson } from '../api/client.js';
 
 const authApi = vi.hoisted(() => ({
   deleteCurrentUser: vi.fn(),
@@ -43,6 +43,7 @@ function AuthProbe() {
       <button onClick={() => auth.changePassword('Current password 123', 'New password 123').catch(() => {})}>Change password</button>
       <button onClick={() => auth.deleteAccount('Current password 123').catch(() => {})}>Delete account</button>
       <button onClick={auth.logout}>Logout</button>
+      <button onClick={() => requestJson('/api/private', { token: auth.accessToken }).catch(() => {})}>Call protected API</button>
       <span data-testid="display-name">{auth.user?.display_name ?? 'none'}</span>
     </>
   );
@@ -54,6 +55,7 @@ function renderAuth() {
 
 afterEach(() => {
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('AuthContext', () => {
@@ -291,6 +293,107 @@ describe('AuthContext', () => {
     expect(screen.getByTestId('authenticated').textContent).toBe('false');
     expect(screen.getByTestId('user').textContent).toBe('none');
     expect(screen.getByTestId('token-in-memory').textContent).toBe('false');
+  });
+
+  it('separates session initialization from profile and password action loading', async () => {
+    let resolveUpdate;
+    authApi.loginUser.mockResolvedValue({ access_token: testToken });
+    authApi.fetchCurrentUser.mockResolvedValue(testProfile);
+    authApi.updateCurrentUser.mockReturnValue(new Promise((resolve) => { resolveUpdate = resolve; }));
+    function StateProbe() {
+      const auth = useAuth();
+      return <>
+        <span data-testid="initializing">{String(auth.isSessionInitializing)}</span>
+        <span data-testid="action-loading">{String(auth.isLoading)}</span>
+        <button onClick={() => auth.login('person@example.com', 'test-only-password').catch(() => {})}>Start login</button>
+        <button onClick={() => auth.updateProfile('Updated Person').catch(() => {})}>Start update</button>
+      </>;
+    }
+    render(<AuthProvider><StateProbe /></AuthProvider>);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start login' }));
+    await waitFor(() => expect(authApi.fetchCurrentUser).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('initializing').textContent).toBe('false');
+    await waitFor(() => expect(screen.getByTestId('action-loading').textContent).toBe('false'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start update' }));
+    await waitFor(() => expect(screen.getByTestId('action-loading').textContent).toBe('true'));
+    expect(screen.getByTestId('initializing').textContent).toBe('false');
+    resolveUpdate({ ...testProfile, display_name: 'Updated Person' });
+    await waitFor(() => expect(screen.getByTestId('action-loading').textContent).toBe('false'));
+  });
+
+  it('clears another tab after logout without rebroadcasting or sending credentials', async () => {
+    class TestBroadcastChannel {
+      static instances = [];
+      constructor(name) {
+        this.name = name;
+        this.messages = [];
+        TestBroadcastChannel.instances.push(this);
+      }
+      postMessage(message) {
+        this.messages.push(message);
+        TestBroadcastChannel.instances
+          .filter((channel) => channel !== this && channel.name === this.name)
+          .forEach((channel) => channel.onmessage?.({ data: message }));
+      }
+      close() {}
+    }
+    vi.stubGlobal('BroadcastChannel', TestBroadcastChannel);
+    authApi.loginUser.mockResolvedValue({ access_token: testToken });
+    authApi.fetchCurrentUser.mockResolvedValue(testProfile);
+
+    render(<>
+      <AuthProvider><AuthProbe /></AuthProvider>
+      <AuthProvider><AuthProbe /></AuthProvider>
+    </>);
+    const loginButtons = screen.getAllByRole('button', { name: 'Login' });
+    fireEvent.click(loginButtons[0]);
+    fireEvent.click(loginButtons[1]);
+    await waitFor(() => expect(screen.getAllByTestId('authenticated').every((node) => node.textContent === 'true')).toBe(true));
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Logout' })[0]);
+
+    await waitFor(() => expect(screen.getAllByTestId('authenticated').every((node) => node.textContent === 'false')).toBe(true));
+    expect(TestBroadcastChannel.instances[0].messages).toEqual([{ type: 'session-ended' }]);
+    expect(JSON.stringify(TestBroadcastChannel.instances[0].messages)).not.toContain(testToken);
+  });
+
+  it('broadcasts an authenticated 401 to other tabs without including the token', async () => {
+    class TestBroadcastChannel {
+      static instances = [];
+      constructor(name) {
+        this.name = name;
+        this.messages = [];
+        TestBroadcastChannel.instances.push(this);
+      }
+      postMessage(message) {
+        this.messages.push(message);
+        TestBroadcastChannel.instances
+          .filter((channel) => channel !== this && channel.name === this.name)
+          .forEach((channel) => channel.onmessage?.({ data: message }));
+      }
+      close() {}
+    }
+    vi.stubGlobal('BroadcastChannel', TestBroadcastChannel);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false, status: 401, json: vi.fn().mockResolvedValue({ detail: 'ignored' }),
+    }));
+    authApi.loginUser.mockResolvedValue({ access_token: testToken });
+    authApi.fetchCurrentUser.mockResolvedValue(testProfile);
+    render(<AuthProvider><AuthProbe /></AuthProvider>);
+    const peer = new TestBroadcastChannel('smarthire-session');
+    const peerReceived = [];
+    peer.onmessage = (event) => peerReceived.push(event.data);
+    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+    await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('true'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Call protected API' }));
+
+    await waitFor(() => expect(screen.getByTestId('authenticated').textContent).toBe('false'));
+    expect(TestBroadcastChannel.instances[0].messages).toEqual([{ type: 'session-ended' }]);
+    expect(peerReceived).toEqual([{ type: 'session-ended' }]);
+    expect(JSON.stringify(TestBroadcastChannel.instances[0].messages)).not.toContain(testToken);
   });
 
   it('replaces unexpected request errors with a safe message', async () => {

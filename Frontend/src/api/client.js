@@ -11,6 +11,16 @@ const errorMessages = {
   413: 'The selected upload is too large.',
 };
 
+let unauthorizedHandler = null;
+
+/** Register the active app's handler for an authenticated request rejected with 401. */
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = typeof handler === 'function' ? handler : null;
+  return () => {
+    if (unauthorizedHandler === handler) unauthorizedHandler = null;
+  };
+}
+
 /** A safe, consistent error returned by the SmartHire API client. */
 export class ApiError extends Error {
   constructor(status, message, code = 'API_ERROR') {
@@ -58,6 +68,13 @@ export async function requestJson(path, { method = 'GET', body, token, headers }
 
   if (!response.ok) {
     // Status-based messages intentionally ignore backend response details.
+    if (response.status === 401 && typeof token === 'string' && token.length > 0) {
+      try {
+        unauthorizedHandler?.(token);
+      } catch {
+        // Session cleanup must not replace the safe API error returned below.
+      }
+    }
     throw new ApiError(response.status, messageForStatus(response.status), 'HTTP_ERROR');
   }
 

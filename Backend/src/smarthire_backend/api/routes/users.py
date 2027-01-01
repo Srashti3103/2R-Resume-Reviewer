@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from smarthire_backend.api.dependencies.auth import get_current_user
+from smarthire_backend.api.dependencies.rate_limit import enforce_rate_limit
 from smarthire_backend.db.session import get_db
 from smarthire_backend.models.entities import User
 from smarthire_backend.schemas.users import (
@@ -82,6 +83,14 @@ async def update_my_password(
     session: DatabaseSession,
 ) -> Response:
     """Change the authenticated user's password after verifying the current one."""
+    settings = http_request.app.state.settings
+    enforce_rate_limit(
+        http_request,
+        scope="password-update-user",
+        identifier=str(current_user.id),
+        limit=settings.rate_limit_password_update_requests,
+        window_seconds=settings.rate_limit_password_update_window_seconds,
+    )
     try:
         payload = await http_request.json()
         request = PasswordUpdateRequest.model_validate(payload)

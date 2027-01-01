@@ -412,7 +412,7 @@ def test_staging_reads_upload_in_bounded_chunks(
         assert max(stream.requested_sizes) <= resume_service.CHUNK_SIZE_BYTES
         assert "Resume text for testing" in staged.extracted_text
     finally:
-        resume_service._remove_stored_file(staged.staging_path)
+        resume_service._cleanup_staged_resume(staged)
 
 
 def test_storage_symlink_cannot_redirect_outside_backend(

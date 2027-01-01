@@ -9,6 +9,7 @@ from fastapi import (
     HTTPException,
     Path as PathParameter,
     Query,
+    Request,
     Response,
     UploadFile,
     status,
@@ -16,6 +17,7 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 from smarthire_backend.api.dependencies.auth import get_current_user
+from smarthire_backend.api.dependencies.rate_limit import enforce_rate_limit
 from smarthire_backend.db.session import get_db
 from smarthire_backend.models.entities import User
 from smarthire_backend.schemas.resumes import ResumeMetadataResponse, ResumeUploadResponse
@@ -115,8 +117,17 @@ def upload_resume_endpoint(
     session: DatabaseSession,
     current_user: CurrentUser,
     file: Annotated[UploadFile, File(description="PDF or DOCX resume, up to 10 MB")],
+    request: Request,
 ) -> ResumeUploadResponse:
     """Upload and extract one resume for the authenticated user."""
+    settings = request.app.state.settings
+    enforce_rate_limit(
+        request,
+        scope="resume-upload-user",
+        identifier=str(current_user.id),
+        limit=settings.rate_limit_resume_upload_requests,
+        window_seconds=settings.rate_limit_resume_upload_window_seconds,
+    )
     try:
         resume = upload_resume(session, current_user, file)
     except ResumeTooLargeError:

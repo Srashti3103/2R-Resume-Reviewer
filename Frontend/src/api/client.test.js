@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, requestJson } from './client.js';
+import { ApiError, requestJson, setUnauthorizedHandler } from './client.js';
 
 afterEach(() => {
+  setUnauthorizedHandler(null);
   vi.unstubAllGlobals();
 });
 
@@ -10,6 +11,15 @@ function jsonResponse(payload, { status = 200, ok = status >= 200 && status < 30
 }
 
 describe('requestJson', () => {
+  it('keeps the localhost API fallback available in development', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 7 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await requestJson('/api/example');
+
+    expect(fetchMock.mock.calls[0][0]).toBe('http://127.0.0.1:8000/api/example');
+  });
+
   it('sends JSON with standard headers and no authorization by default', async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 7 }));
     vi.stubGlobal('fetch', fetchMock);
@@ -80,6 +90,23 @@ describe('requestJson', () => {
       status,
       message: expectedMessage,
     });
+  });
+
+  it('notifies the active session handler for an authenticated 401 only', async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({}, { status: 401, ok: false }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(requestJson('/api/private', { token: 'private-test-token' }))
+      .rejects.toMatchObject({ status: 401 });
+    await expect(requestJson('/api/auth/login', { method: 'POST', body: {} }))
+      .rejects.toMatchObject({ status: 401 });
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(handler).toHaveBeenCalledWith('private-test-token');
   });
 
   it('does not expose backend error details', async () => {
